@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RedShield Cyber - Advanced Threat Detection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-900 text-gray-100">
+    <!-- Sticky Navigation -->
+    <nav class="sticky top-0 z-50 bg-zinc-900/95 backdrop-blur-sm border-b border-red-600/20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-2">
+                    <div class="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold text-xl">RS</span>
+                    </div>
+                    <span class="text-xl font-bold text-white">RedShield<span class="text-red-600">Cyber</span></span>
+                </div>
+                <button class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200 shadow-lg shadow-red-600/20">
+                    Get Started
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-br from-red-600/10 via-zinc-900 to-zinc-900"></div>
+        <div class="absolute inset-0" style="background-image: radial-gradient(circle at 2px 2px, rgba(220, 38, 38, 0.1) 1px, transparent 0); background-size: 40px 40px;"></div>
+        
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
+            <div class="text-center max-w-4xl mx-auto">
+                <div class="inline-block mb-4 px-4 py-1 bg-red-600/10 border border-red-600/30 rounded-full">
+                    <span class="text-red-500 text-sm font-semibold">ENTERPRISE SECURITY PLATFORM</span>
+                </div>
+                <h1 class="text-5xl md:text-6xl font-bold mb-6 leading-tight">
+                    Defend Your Digital <span class="text-red-600">Infrastructure</span>
+                </h1>
+                <p class="text-xl text-gray-400 mb-12">
+                    Real-time threat detection and vulnerability assessment powered by advanced security tools
+                </p>
+                
+                <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8 max-w-2xl mx-auto shadow-2xl">
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <input 
+                            type="text" 
+                            id="targetUrl"
+                            placeholder="Enter Website URL (e.g., example.com)" 
+                            class="flex-1 px-6 py-4 bg-zinc-900 border border-zinc-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all"
+                        >
+                        <button 
+                            id="scanBtn"
+                            onclick="runScan()"
+                            class="bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-lg font-bold transition-all duration-200 shadow-lg shadow-red-600/30 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+                            Scan Now →
+                        </button>
+                    </div>
+                    <p id="scanStatus" class="text-gray-500 text-sm mt-4">Free comprehensive security analysis • Results in 2-5 minutes</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Services Grid -->
+    <section class="py-24 bg-zinc-900">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold mb-4">Security <span class="text-red-600">Services</span></h2>
+                <p class="text-gray-400 text-lg">Comprehensive protection across your entire attack surface</p>
+            </div>
+            
+            <div class="grid md:grid-cols-3 gap-8">
+                <!-- External Scan -->
+                <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8 hover:border-red-600/50 transition-all duration-300 group">
+                    <div class="w-14 h-14 bg-red-600/10 rounded-lg flex items-center justify-center mb-6 group-hover:bg-red-600/20 transition-all">
+                        <svg class="w-7 h-7 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">External Scan</h3>
+                    <p class="text-gray-400 mb-6">Identify vulnerabilities, misconfigurations, and exposed assets across your public-facing infrastructure.</p>
+                    <ul class="space-y-3 text-gray-300">
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Port & service discovery</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>SSL/TLS certificate analysis</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>OWASP Top 10 detection</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Cloud Audit -->
+                <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8 hover:border-red-600/50 transition-all duration-300 group">
+                    <div class="w-14 h-14 bg-red-600/10 rounded-lg flex items-center justify-center mb-6 group-hover:bg-red-600/20 transition-all">
+                        <svg class="w-7 h-7 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">Cloud Audit</h3>
+                    <p class="text-gray-400 mb-6">Deep inspection of AWS, Azure, and GCP environments to ensure secure cloud configurations and policies.</p>
+                    <ul class="space-y-3 text-gray-300">
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>IAM policy review</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Storage bucket security</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Network segmentation</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Compliance -->
+                <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8 hover:border-red-600/50 transition-all duration-300 group">
+                    <div class="w-14 h-14 bg-red-600/10 rounded-lg flex items-center justify-center mb-6 group-hover:bg-red-600/20 transition-all">
+                        <svg class="w-7 h-7 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">Compliance</h3>
+                    <p class="text-gray-400 mb-6">Automated compliance monitoring and reporting for GDPR, HIPAA, SOC 2, PCI-DSS, and ISO 27001 standards.</p>
+                    <ul class="space-y-3 text-gray-300">
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Continuous monitoring</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Automated evidence collection</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Audit-ready reports</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section class="py-24 bg-black/30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold mb-4">Transparent <span class="text-red-600">Pricing</span></h2>
+                <p class="text-gray-400 text-lg">Choose the plan that fits your security needs</p>
+            </div>
+            
+            <div class="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                <!-- Starter -->
+                <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8">
+                    <h3 class="text-xl font-bold mb-2">Starter</h3>
+                    <p class="text-gray-400 mb-6">For small teams</p>
+                    <div class="mb-6">
+                        <span class="text-4xl font-bold">₦75k</span>
+                        <span class="text-gray-400">/scan</span>
+                    </div>
+                    <ul class="space-y-4 mb-8 text-gray-300">
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>External vulnerability scan</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Basic risk report (PDF)</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Email support</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>48-hour delivery</span>
+                        </li>
+                    </ul>
+                    <button class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-3 rounded-lg font-semibold transition-all">
+                        Get Started
+                    </button>
+                </div>
+
+                <!-- Standard (Most Popular) -->
+                <div class="bg-zinc-800 border-2 border-red-600 rounded-xl p-8 relative transform md:scale-105 shadow-2xl shadow-red-600/20">
+                    <div class="absolute -top-4 left-1/2 transform -translate-x-1/2">
+                        <span class="bg-red-600 text-white px-4 py-1 rounded-full text-sm font-bold">MOST POPULAR</span>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2">Business Audit</h3>
+                    <p class="text-gray-400 mb-6">For growing companies</p>
+                    <div class="mb-6">
+                        <span class="text-4xl font-bold">₦150k</span>
+                        <span class="text-gray-400">/audit</span>
+                    </div>
+                    <ul class="space-y-4 mb-8 text-gray-300">
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Full infrastructure scan</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Cloud security assessment</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Detailed remediation plan</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Priority support</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>24-hour delivery</span>
+                        </li>
+                    </ul>
+                    <button class="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-semibold transition-all shadow-lg shadow-red-600/30">
+                        Get Started
+                    </button>
+                </div>
+
+                <!-- Enterprise -->
+                <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8">
+                    <h3 class="text-xl font-bold mb-2">Compliance Ready</h3>
+                    <p class="text-gray-400 mb-6">For regulated industries</p>
+                    <div class="mb-6">
+                        <span class="text-4xl font-bold">₦300k</span>
+                        <span class="text-gray-400">/package</span>
+                    </div>
+                    <ul class="space-y-4 mb-8 text-gray-300">
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Everything in Business Audit</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Compliance gap analysis</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Policy documentation</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Quarterly monitoring</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-600 mr-2">✓</span>
+                            <span>Dedicated security analyst</span>
+                        </li>
+                    </ul>
+                    <button class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-3 rounded-lg font-semibold transition-all">
+                        Contact Sales
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Form (Secure Portal) -->
+    <section class="py-24 bg-zinc-900">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="bg-zinc-800 border border-red-600/30 rounded-xl overflow-hidden shadow-2xl">
+                <div class="bg-gradient-to-r from-red-600 to-red-700 px-8 py-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-2xl font-bold text-white mb-1">Secure Client Portal</h2>
+                            <p class="text-red-100">All communications are encrypted end-to-end</p>
+                        </div>
+                        <div class="flex items-center space-x-2 text-white">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span class="text-sm font-semibold">256-bit SSL</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="p-8">
+                    <form class="space-y-6">
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-300 mb-2">Full Name *</label>
+                                <input type="text" required class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-300 mb-2">Company *</label>
+                                <input type="text" required class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all">
+                            </div>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-300 mb-2">Email Address *</label>
+                                <input type="email" required class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-300 mb-2">Phone Number</label>
+                                <input type="tel" class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-300 mb-2">Service Interest *</label>
+                            <select required class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all">
+                                <option value="">Select a service</option>
+                                <option value="starter">Starter Scan (₦75k)</option>
+                                <option value="business">Business Audit (₦150k)</option>
+                                <option value="compliance">Compliance Ready (₦300k)</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-300 mb-2">Message *</label>
+                            <textarea required rows="4" class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all resize-none"></textarea>
+                        </div>
+                        
+                        <div class="flex items-start">
+                            <input type="checkbox" required class="mt-1 w-4 h-4 text-red-600 border-zinc-700 rounded focus:ring-red-600 bg-zinc-900">
+                            <label class="ml-3 text-sm text-gray-400">
+                                I agree to the Terms of Service and Privacy Policy, and consent to being contacted about RedShield Cyber services.
+                            </label>
+                        </div>
+                        
+                        <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white py-4 rounded-lg font-bold transition-all duration-200 shadow-lg shadow-red-600/30">
+                            Submit Secure Request →
+                        </button>
+                        
+                        <p class="text-center text-gray-500 text-sm">
+                            Response time: Under 2 hours during business hours
+                        </p>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-black border-t border-zinc-800 py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center space-x-2 mb-4 md:mb-0">
+                    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-bold">RS</span>
+                    </div>
+                    <span class="text-lg font-bold text-white">RedShield<span class="text-red-600">Cyber</span></span>
+                </div>
+                <p class="text-gray-500 text-sm">© 2026 RedShield Cyber. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+<script>
+    const API_URL = window.location.origin;
+
+    async function runScan() {
+        const targetInput = document.getElementById('targetUrl');
+        const target = targetInput.value.trim();
+        const scanBtn = document.getElementById('scanBtn');
+        const scanStatus = document.getElementById('scanStatus');
+
+        if (!target) return;
+
+        // UI State: Initiation
+        scanBtn.disabled = true;
+        scanBtn.innerHTML = '<span class="animate-pulse">🛡️ Initializing...</span>';
+        scanStatus.className = "text-blue-400 text-sm mt-4 animate-pulse";
+        scanStatus.textContent = "Queuing security task...";
+
+        try {
+            // 1. Request to START the scan
+            const response = await fetch(`${API_URL}/run-scan`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_url: target })
+            });
+
+            const initData = await response.json();
+
+            if (initData.status === 'pending') {
+                const taskId = initData.task_id;
+                // 2. Begin Polling for results
+                pollStatus(taskId);
+            } else {
+                throw new Error(initData.message || 'Failed to queue scan');
+            }
+
+        } catch (e) {
+            handleError("Connection error. Is the Celery worker running?");
+        }
+    }
+
+    async function pollStatus(taskId) {
+        const scanStatus = document.getElementById('scanStatus');
+        const scanBtn = document.getElementById('scanBtn');
+
+        const checkStatus = async () => {
+            try {
+                const response = await fetch(`${API_URL}/status/${taskId}`);
+                const data = await response.json();
+
+                if (data.status === 'completed') {
+                    displayResults(data.results);
+                    scanBtn.disabled = false;
+                    scanBtn.textContent = 'Scan Now →';
+                } else if (data.status === 'FAILURE') {
+                    handleError("Scanner engine encountered a critical error.");
+                } else {
+                    // Still processing
+                    scanStatus.textContent = `Scanning ${document.getElementById('targetUrl').value}... Status: ${data.status}`;
+                    setTimeout(checkStatus, 3000); // Check again in 3 seconds
+                }
+            } catch (e) {
+                handleError("Lost connection to status server.");
+            }
+        };
+
+        checkStatus();
+    }
+
+    function displayResults(data) {
+        const scanStatus = document.getElementById('scanStatus');
+        scanStatus.className = "text-left mt-6";
+        scanStatus.innerHTML = `
+            <div class="p-6 bg-zinc-800/80 border border-zinc-700 rounded-xl shadow-2xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-white font-bold">Analysis for ${data.target}</h3>
+                    <span class="px-3 py-1 bg-red-600/20 text-red-500 rounded-full text-xs font-bold">${data.risk_level}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div class="p-3 bg-zinc-900 rounded-lg text-center">
+                        <p class="text-gray-500 text-xs uppercase font-bold">Risk Score</p>
+                        <p class="text-3xl font-bold text-red-500">${data.risk_score}</p>
+                    </div>
+                    <div class="p-3 bg-zinc-900 rounded-lg text-center">
+                        <p class="text-gray-500 text-xs uppercase font-bold">Findings</p>
+                        <p class="text-3xl font-bold text-white">${data.findings.length}</p>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    ${data.findings.slice(0, 3).map(f => `
+                        <div class="text-sm p-3 bg-zinc-900/50 rounded border-l-4 border-red-600">
+                            <p class="text-white font-semibold">${f.title}</p>
+                            <p class="text-gray-400 text-xs">${f.description.substring(0, 100)}...</p>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function handleError(msg) {
+        const scanStatus = document.getElementById('scanStatus');
+        const scanBtn = document.getElementById('scanBtn');
+        scanStatus.className = "text-red-500 text-sm mt-4";
+        scanStatus.textContent = `❌ ${msg}`;
+        scanBtn.disabled = false;
+        scanBtn.textContent = 'Scan Now →';
+    }
+
+    document.getElementById('targetUrl').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') runScan();
+    });
+</script>
+</body>
+</html>
