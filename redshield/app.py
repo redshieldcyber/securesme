@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from celery import Celery
+from celery_utils import make_celery
 import os
 import sys
 
@@ -20,17 +21,18 @@ app.config.update(
     broker_connection_retry_on_startup=True
 )
 
-celery = Celery(app.import_name, broker=app.config['broker_url'])
-celery.conf.update(app.config)
+# Initialize Celery
+celery_app = make_celery(app)
 
 # Explicitly named to match the worker's expectation
-@celery.task(bind=True, name='app.execute_security_scan')
+@celery_app.task(bind=True, name='execute_security_scan')
 def execute_security_scan(self, target):
     try:
         scanner = RedShieldScanner(target)
         return scanner.run_full_scan()
     except Exception as e:
         return {"error": str(e), "status": "failed"}
+    
 
 @app.route('/')
 def index():
@@ -60,4 +62,4 @@ def get_status(task_id):
     return jsonify({"status": task.state})
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5500)
+    app.run(host='0.0.0.0', port=8000)
