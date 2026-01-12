@@ -1,0 +1,32 @@
+services:
+  broker:
+    image: redis:7-alpine
+    restart: always
+    networks:
+      - secure_net
+
+  web:
+    build: .
+    command: gunicorn --bind 0.0.0.0:5000 app:app
+    environment:
+      - REDIS_URL=redis://broker:6379/0
+    ports:
+      - "8000:5000"
+    depends_on:
+      - broker
+    networks:
+      - secure_net
+
+  worker:
+    build: .
+    command: celery -A tasks worker --loglevel=info
+    environment:
+      - REDIS_URL=redis://broker:6379/0
+    depends_on:
+      - broker
+    networks:
+      - secure_net
+
+networks:
+  secure_net:
+    driver: bridge
