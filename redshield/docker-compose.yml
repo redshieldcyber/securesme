@@ -12,6 +12,8 @@ services:
       - REDIS_URL=redis://broker:6379/0
     ports:
       - "8000:5000"
+    volumes:
+      - ./data:/app/data  # Maps local ./data folder to /app/data in container
     depends_on:
       - broker
     networks:
@@ -22,6 +24,8 @@ services:
     command: celery -A tasks worker --loglevel=info
     environment:
       - REDIS_URL=redis://broker:6379/0
+    volumes:
+          - ./data:/app/data  # Sharing the same persistence layer
     depends_on:
       - broker
     networks:

@@ -61,6 +61,29 @@
             </div>
         </div>
     </section>
+    
+    <!-- Recent Scan History -->
+    <section class="py-12 bg-zinc-900/50">
+        <div class="max-w-7xl mx-auto px-4">
+            <h2 class="text-2xl font-bold mb-6 flex items-center">
+                <span class="text-red-600 mr-2"></span> Recent Scan History
+            </h2>
+            <div class="bg-zinc-800 border border-zinc-700 rounded-xl overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-zinc-900 text-gray-400 text-sm uppercase">
+                            <th class="p-4">Target</th>
+                            <th class="p-4">Date</th>
+                            <th class="p-4">Risk Level</th>
+                            <th class="p-4 text-center">Findings</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody" class="text-gray-300">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
 
     <!-- Services Grid -->
     <section class="py-24 bg-zinc-900">
@@ -397,6 +420,50 @@
             handleError("Connection error. Is the Celery worker running?");
         }
     }
+
+    // Add this to your existing script block
+        async function loadHistory() {
+            try {
+                const response = await fetch('/api/history');
+                if (!response.ok) throw new Error("Database not ready");
+                
+                const data = await response.json();
+                const container = document.getElementById('historyBody'); // Match this ID in your HTML <tbody>
+                
+                if (data.length === 0) {
+                    container.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-gray-500">No previous scans found.</td></tr>';
+                    return;
+                }
+
+                container.innerHTML = data.map(scan => `
+                    <tr class="border-t border-zinc-700 hover:bg-zinc-700/30 transition-colors">
+                        <td class="p-4 font-semibold">${scan.target}</td>
+                        <td class="p-4 text-sm text-gray-400">${scan.date}</td>
+                        <td class="p-4">
+                            <span class="px-2 py-1 rounded text-[10px] font-bold ${getRiskClass(scan.risk_level)}">
+                                ${scan.risk_level}
+                            </span>
+                        </td>
+                        <td class="p-4 text-center">${scan.findings_count || 0}</td>
+                    </tr>
+                `).join('');
+            } catch (e) { 
+                console.error("History load failed:", e); 
+            }
+        }
+
+        function getRiskClass(level) {
+            const classes = {
+                'CRITICAL': 'bg-red-600 text-white',
+                'HIGH': 'bg-orange-600 text-white',
+                'MEDIUM': 'bg-yellow-500 text-black',
+                'LOW': 'bg-green-600 text-white'
+            };
+            return classes[level] || 'bg-zinc-600 text-white';
+        }
+
+        // Modern listener: runs as soon as HTML is ready
+        document.addEventListener('DOMContentLoaded', loadHistory);
 
     async function pollStatus(taskId) {
         const scanStatus = document.getElementById('scanStatus');
