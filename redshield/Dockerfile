@@ -22,7 +22,11 @@ COPY --from=builder /install /usr/local
 COPY . .
 
 # Security: Run as non-root
-RUN useradd -m securesme && chown -R securesme /app
+RUN useradd -m securesme
+
+# Create the data directory and set permissions
+RUN mkdir -p /app/data && chown -R securesme:securesme /app
+
 USER securesme
 
 EXPOSE 5000
