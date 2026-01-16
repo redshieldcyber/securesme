@@ -24,6 +24,8 @@ services:
     command: celery -A tasks worker --loglevel=info
     environment:
       - REDIS_URL=redis://broker:6379/0
+      - NMAP_PATH=/usr/bin/nmap
+      - NUCLEI_PATH=/usr/local/bin/nuclei
     volumes:
           - ./data:/app/data  # Sharing the same persistence layer
     depends_on:
