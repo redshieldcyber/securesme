@@ -20,6 +20,18 @@ def init_db():
                  results_json TEXT,
                  pdf_filename TEXT)''')
     
+        # NEW: Contacts table
+    c.execute('''CREATE TABLE IF NOT EXISTS contacts
+                (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 full_name TEXT NOT NULL,
+                 company TEXT NOT NULL,
+                 email TEXT NOT NULL,
+                 phone TEXT,
+                 service_interest TEXT,
+                 message TEXT NOT NULL,
+                 submitted_at TEXT NOT NULL,
+                 status TEXT DEFAULT 'new')''')
+    
     # Check if pdf_filename column exists (for existing databases)
     c.execute("PRAGMA table_info(scans)")
     columns = [col[1] for col in c.fetchall()]
@@ -35,7 +47,7 @@ def init_db():
     conn.commit()
     conn.close()
     print(f"✅ Database initialized at {DB_PATH}")
-    print(f"   Columns: {', '.join(columns)}")
+    print(f"   Tables: scans, contacts")
 
 if __name__ == "__main__":
     init_db()
