@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RedShield Cyber - Advanced Threat Detection</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: 80px;
+        }
+    </style>
 </head>
 <body class="bg-zinc-900 text-gray-100">
     <!-- Sticky Navigation -->
@@ -17,9 +23,9 @@
                     </div>
                     <span class="text-xl font-bold text-white">RedShield<span class="text-red-600">Cyber</span></span>
                 </div>
-                <button class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200 shadow-lg shadow-red-600/20">
+                <a href="#contact-portal" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200 shadow-lg shadow-red-600/20 inline-block">
                     Get Started
-                </button>
+                </a>
             </div>
         </div>
     </nav>
@@ -56,7 +62,7 @@
                             Scan Now →
                         </button>
                     </div>
-                    <p id="scanStatus" class="text-gray-500 text-sm mt-4">Free comprehensive security analysis â€¢ Results in 2-5 minutes</p>
+                    <p id="scanStatus" class="text-gray-500 text-sm mt-4">Free comprehensive security analysis • Results in 2-5 minutes</p>
                 </div>
             </div>
         </div>
@@ -86,7 +92,7 @@
     </section>
 
     <!-- Services Grid -->
-    <section class="py-24 bg-zinc-900">
+     <section class="py-24 bg-zinc-900">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-16">
                 <h2 class="text-4xl font-bold mb-4">Security <span class="text-red-600">Services</span></h2>
@@ -289,7 +295,7 @@
     </section>
 
     <!-- Contact Form (Secure Portal) -->
-    <section class="py-24 bg-zinc-900">
+    <section id="contact-portal" class="py-24 bg-zinc-900/50">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="bg-zinc-800 border border-red-600/30 rounded-xl overflow-hidden shadow-2xl">
                 <div class="bg-gradient-to-r from-red-600 to-red-700 px-8 py-6">
@@ -335,13 +341,14 @@
                             <label class="block text-sm font-semibold text-gray-300 mb-2">Service Interest *</label>
                             <select required class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all">
                                 <option value="">Select a service</option>
-                                <option value="starter">Starter Scan (â‚¦75k)</option>
-                                <option value="business">Business Audit (â‚¦150k)</option>
-                                <option value="compliance">Compliance Ready (â‚¦300k)</option>
+                                <option value="starter">Starter Scan (₦75k)</option>
+                                <option value="business">Business Audit (₦150k)</option>
+                                <option value="compliance">Compliance Ready (₦300k)</option>
                             </select>
                         </div>
                         
                         <div>
+
                             <label class="block text-sm font-semibold text-gray-300 mb-2">Message *</label>
                             <textarea required rows="4" class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all resize-none"></textarea>
                         </div>
@@ -354,7 +361,7 @@
                         </div>
                         
                         <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white py-4 rounded-lg font-bold transition-all duration-200 shadow-lg shadow-red-600/30">
-                            Submit Secure Request â†’
+                            Submit Secure Request →
                         </button>
                         
                         <p class="text-center text-gray-500 text-sm">
@@ -376,7 +383,7 @@
                     </div>
                     <span class="text-lg font-bold text-white">RedShield<span class="text-red-600">Cyber</span></span>
                 </div>
-                <p class="text-gray-500 text-sm">Â© 2026 RedShield Cyber. All rights reserved.</p>
+                <p class="text-gray-500 text-sm">© 2026 RedShield Cyber. All rights reserved.</p>
             </div>
         </div>
     </footer>
