@@ -1,14 +1,19 @@
 import os
 import sqlite3
 import json
-from flask import Flask, request, jsonify, send_from_directory, send_file
+from flask import Flask, request, jsonify, send_from_directory, send_file, Response
 from flask_cors import CORS
 from celery import Celery
 from datetime import datetime
+from functools import wraps
 
 
 app = Flask(__name__)
 CORS(app)
+
+# Configuration (Change these or set as Env Vars)
+ADMIN_USER = os.getenv('ADMIN_USER', 'admin')
+ADMIN_PASS = os.getenv('ADMIN_PASS', 'ShieldRed2026!') # Use a strong password
 
 # Configuration from Environment
 REDIS_URL = os.getenv('REDIS_URL', 'redis://redis:6379/0')
@@ -24,6 +29,28 @@ os.makedirs(REPORTS_DIR, exist_ok=True)
 
 # Setup Celery Client
 celery_app = Celery('tasks', broker=REDIS_URL, backend=REDIS_URL)
+
+
+# Basic Auth for Admin Routes
+def check_auth(username, password):
+    """Check if a username/password combination is valid."""
+    return username == ADMIN_USER and password == ADMIN_PASS
+
+def authenticate():
+    """Sends a 401 response that enables basic auth"""
+    return Response(
+    'Could not verify your access level for that URL.\n'
+    'You have to login with proper credentials', 401,
+    {'WWW-Authenticate': 'Basic realm="Login Required"'})
+
+def requires_auth(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        auth = request.authorization
+        if not auth or not check_auth(auth.username, auth.password):
+            return authenticate()
+        return f(*args, **kwargs)
+    return decorated
 
 @app.route('/')
 def index():
@@ -230,6 +257,7 @@ def list_contacts():
         }), 500
     
 @app.route('/admin/contacts')
+@requires_auth  # <--- Add this line here
 def admin_contacts():
     """Simple admin page to view contact submissions"""
     try:
@@ -279,6 +307,7 @@ def admin_contacts():
         
     except Exception as e:
         return f"<h1>Error: {str(e)}</h1>", 500
+    
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
