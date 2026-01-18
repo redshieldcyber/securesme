@@ -133,8 +133,6 @@ def download_report(filename):
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
-from datetime import datetime
-
 @app.route('/api/contact', methods=['POST'])
 def submit_contact():
     """Handle contact form submissions"""
@@ -231,6 +229,56 @@ def list_contacts():
             'message': str(e)
         }), 500
     
-    
+@app.route('/admin/contacts')
+def admin_contacts():
+    """Simple admin page to view contact submissions"""
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        c = conn.cursor()
+        c.execute("SELECT * FROM contacts ORDER BY submitted_at DESC")
+        contacts = [dict(row) for row in c.fetchall()]
+        conn.close()
+        
+        # Generate simple HTML table
+        # Fix: Use double quotes for the inner f-string inside .join()
+        html = f'''
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Contact Submissions - RedShield Cyber</title>
+            <style>
+                body {{ font-family: Arial; padding: 20px; background: #0a0a0a; color: white; }}
+                table {{ width: 100%; border-collapse: collapse; }}
+                th, td {{ padding: 12px; border: 1px solid #333; text-align: left; }}
+                th {{ background: #dc2626; color: white; }}
+                tr:hover {{ background: #1a1a1a; }}
+                .new {{ background: #16a34a; color: white; padding: 4px 8px; border-radius: 4px; }}
+            </style>
+        </head>
+        <body>
+            <h1>🛡️ Contact Form Submissions ({len(contacts)})</h1>
+            <table>
+                <tr>
+                    <th>ID</th>
+                    <th>Date</th>
+                    <th>Name</th>
+                    <th>Company</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Service</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                </tr>
+                {"".join([f"<tr><td>{c['id']}</td><td>{c['submitted_at']}</td><td>{c['full_name']}</td><td>{c['company']}</td><td>{c['email']}</td><td>{c.get('phone', 'N/A')}</td><td>{c.get('service_interest', 'N/A')}</td><td>{c['message'][:100]}...</td><td><span class='{c['status']}'>{c['status']}</span></td></tr>" for c in contacts])}
+            </table>
+        </body>
+        </html>
+        '''
+        return html
+        
+    except Exception as e:
+        return f"<h1>Error: {str(e)}</h1>", 500
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
