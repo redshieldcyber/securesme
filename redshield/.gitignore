@@ -1,6 +1,9 @@
 *.db
 *.sqlite
 redshield.db
+data/
+data/reports/report_*.pdf
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

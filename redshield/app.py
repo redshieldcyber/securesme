@@ -11,9 +11,9 @@ from functools import wraps
 app = Flask(__name__)
 CORS(app)
 
-# Configuration (Change these or set as Env Vars)
-ADMIN_USER = os.getenv('ADMIN_USER', 'admin')
-ADMIN_PASS = os.getenv('ADMIN_PASS', 'ShieldRed2026!') # Use a strong password
+# Get credentials from environment variables (fallback to None for safety)
+ADMIN_USER = os.getenv('ADMIN_USER')
+ADMIN_PASS = os.getenv('ADMIN_PASS')
 
 # Configuration from Environment
 REDIS_URL = os.getenv('REDIS_URL', 'redis://redis:6379/0')
@@ -34,6 +34,10 @@ celery_app = Celery('tasks', broker=REDIS_URL, backend=REDIS_URL)
 # Basic Auth for Admin Routes
 def check_auth(username, password):
     """Check if a username/password combination is valid."""
+    # Ensure variables exist before comparing
+    if not ADMIN_USER or not ADMIN_PASS:
+        print("⚠️ Warning: Admin credentials not set in environment!")
+        return False
     return username == ADMIN_USER and password == ADMIN_PASS
 
 def authenticate():

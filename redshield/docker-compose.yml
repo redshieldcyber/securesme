@@ -8,6 +8,8 @@ services:
   web:
     build: .
     command: gunicorn --bind 0.0.0.0:5000 app:app
+    env_file:
+      - .env
     environment:
       - REDIS_URL=redis://broker:6379/0
       - NMAP_PATH=/usr/bin/nmap
