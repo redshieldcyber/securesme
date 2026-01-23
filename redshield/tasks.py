@@ -86,7 +86,7 @@ def execute_security_scan(self, target):
                 # Verify file was created
                 if os.path.exists(pdf_path):
                     file_size = os.path.getsize(pdf_path)
-                    print(f"[✓] PDF generated successfully: {pdf_filename} ({file_size} bytes)")
+                    print(f"[âœ“] PDF generated successfully: {pdf_filename} ({file_size} bytes)")
                     results['pdf_filename'] = pdf_filename
                 else:
                     print(f"[!] PDF generation claimed success but file doesn't exist")

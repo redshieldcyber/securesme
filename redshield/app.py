@@ -36,7 +36,7 @@ def check_auth(username, password):
     """Check if a username/password combination is valid."""
     # Ensure variables exist before comparing
     if not ADMIN_USER or not ADMIN_PASS:
-        print("⚠️ Warning: Admin credentials not set in environment!")
+        print("âš ï¸ Warning: Admin credentials not set in environment!")
         return False
     return username == ADMIN_USER and password == ADMIN_PASS
 

@@ -62,6 +62,20 @@
                             Scan Now →
                         </button>
                     </div>
+
+                    <div id="progressContainer" class="hidden mt-6 transition-all duration-500">
+                        <div class="flex justify-between mb-1">
+                            <span id="progressText" class="text-sm font-medium text-red-500 animate-pulse">Initializing...</span>
+                            <span id="progressPercent" class="text-sm font-medium text-white">0%</span>
+                        </div>
+                        <div class="w-full bg-zinc-700 rounded-full h-2.5 mb-4">
+                            <div id="progressBar" class="bg-red-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                        </div>
+                    
+                        <div id="scanLogs" class="p-3 bg-black rounded border border-zinc-700 font-mono text-xs text-green-500 h-32 overflow-y-auto scrollbar-hide shadow-inner">
+                            <div class="text-gray-500">> Waiting for command...</div>
+                        </div>
+                    </div>
                     <p id="scanStatus" class="text-gray-500 text-sm mt-4">Free comprehensive security analysis • Results in 2-5 minutes</p>
                 </div>
             </div>
@@ -402,7 +416,7 @@
 
         // UI State: Initiation
         scanBtn.disabled = true;
-        scanBtn.innerHTML = '<span class="animate-pulse">ðŸ›¡ï¸ Initializing...</span>';
+        scanBtn.innerHTML = '<span class="animate-pulse"> Initializing...</span>';
         scanStatus.className = "text-blue-400 text-sm mt-4 animate-pulse";
         scanStatus.textContent = "Queuing security task...";
 
@@ -430,65 +444,65 @@
     }
 
  
-async function loadHistory() {
-    try {
-        const response = await fetch('/api/history');
-        
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        
-        const data = await response.json();
-        const tbody = document.getElementById('historyBody'); // FIXED: was historyTableBody
-        
-        if (!data || data.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="4" class="p-4 text-center text-gray-500">
-                        No previous scans found.
-                    </td>
-                </tr>
-            `;
-            return;
-        }
-
-        tbody.innerHTML = data.map(scan => {
-            const riskClass = getRiskClass(scan.risk_level);
+    async function loadHistory() {
+        try {
+            const response = await fetch('/api/history');
             
-            return `
-                <tr class="border-t border-zinc-700 hover:bg-zinc-700/30 transition-colors">
-                    <td class="p-4 font-semibold">${scan.target || 'Unknown'}</td>
-                    <td class="p-4 text-sm text-gray-400">${scan.date || 'Unknown'}</td>
-                    <td class="p-4">
-                        <span class="px-2 py-1 rounded text-xs font-bold ${riskClass}">
-                            ${scan.risk_level || 'UNKNOWN'}
-                        </span>
-                    </td>
-                    <td class="p-4 text-right">
-                        ${scan.pdf_filename ? 
-                            `<a href="/download/${scan.pdf_filename}" 
-                                class="inline-block bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-xs font-bold transition-all"
-                                download>
-                                📄 Download PDF
-                            </a>` : 
-                            `<span class="text-gray-500 text-xs italic">Processing...</span>`
-                        }
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            const data = await response.json();
+            const tbody = document.getElementById('historyBody'); // FIXED: was historyTableBody
+            
+            if (!data || data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="p-4 text-center text-gray-500">
+                            No previous scans found.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = data.map(scan => {
+                const riskClass = getRiskClass(scan.risk_level);
+                
+                return `
+                    <tr class="border-t border-zinc-700 hover:bg-zinc-700/30 transition-colors">
+                        <td class="p-4 font-semibold">${scan.target || 'Unknown'}</td>
+                        <td class="p-4 text-sm text-gray-400">${scan.date || 'Unknown'}</td>
+                        <td class="p-4">
+                            <span class="px-2 py-1 rounded text-xs font-bold ${riskClass}">
+                                ${scan.risk_level || 'UNKNOWN'}
+                            </span>
+                        </td>
+                        <td class="p-4 text-right">
+                            ${scan.pdf_filename ? 
+                                `<a href="/download/${scan.pdf_filename}" 
+                                    class="inline-block bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-xs font-bold transition-all"
+                                    download>
+                                    📄 Download PDF
+                                </a>` : 
+                                `<span class="text-gray-500 text-xs italic">Processing...</span>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            
+        } catch (e) {
+            console.error("Failed to load history:", e);
+            document.getElementById('historyBody').innerHTML = `
+                <tr>
+                    <td colspan="4" class="p-4 text-center text-red-500">
+                        Error loading scan history: ${e.message}
                     </td>
                 </tr>
             `;
-        }).join('');
-        
-    } catch (e) {
-        console.error("Failed to load history:", e);
-        document.getElementById('historyBody').innerHTML = `
-            <tr>
-                <td colspan="4" class="p-4 text-center text-red-500">
-                    Error loading scan history: ${e.message}
-                </td>
-            </tr>
-        `;
+        }
     }
-}
 
         function getRiskClass(level) {
             const classes = {
@@ -504,35 +518,99 @@ async function loadHistory() {
         document.addEventListener('DOMContentLoaded', loadHistory);
 
     async function pollStatus(taskId) {
-        const scanStatus = document.getElementById('scanStatus');
+        // 1. Get references to your new UI elements
         const scanBtn = document.getElementById('scanBtn');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        const progressPercent = document.getElementById('progressPercent');
+        const scanLogs = document.getElementById('scanLogs');
 
         const checkStatus = async () => {
             try {
                 const response = await fetch(`${API_URL}/status/${taskId}`);
                 const data = await response.json();
 
-                if (data.status === 'completed') {
-                    displayResults(data.results);
+                // --- NEW FEATURE: LIVE VISUALS ---
+                // Update the width of the bar based on backend progress
+                const pct = data.progress || 0;
+                if (progressBar) progressBar.style.width = `${pct}%`;
+                if (progressPercent) progressPercent.textContent = `${pct}%`;
+
+                // Update the text status (e.g., "Running Nmap...")
+                // We check data.status_message because your tasks.py sends 'status' in the meta dict
+                if (data.status_message && progressText) {
+                    progressText.textContent = data.status_message;
+                }
+
+                // Update the Terminal Logs
+                if (data.logs && data.logs.length > 0 && scanLogs) {
+                    scanLogs.innerHTML = data.logs.map(log => 
+                        `<div class="mb-1">
+                            <span class="text-gray-500">[${log.time}]</span> 
+                            <span class="${log.level === 'error' ? 'text-red-500' : 'text-green-400'}">${log.message}</span>
+                        </div>`
+                    ).join('');
+                    scanLogs.scrollTop = scanLogs.scrollHeight; // Auto-scroll to bottom
+                }
+                // ---------------------------------
+
+                // --- EXISTING LOGIC PRESERVED ---
+                if (data.state === 'SUCCESS' || data.status === 'completed') {
+                    // Ensure bar is full
+                    if (progressBar) progressBar.style.width = '100%';
+                    if (progressPercent) progressPercent.textContent = '100%';
+                    
+                    // Small delay to let user see 100% before showing results
+                    setTimeout(() => {
+                        // HIDE Progress Bar (Optional - remove this line if you want it to stay)
+                        // document.getElementById('progressContainer').classList.add('hidden');
+                        
+                        // CALL YOUR EXISTING RESULT FUNCTION
+                        displayResults(data.results || data); 
+                        
+                        scanBtn.disabled = false;
+                        scanBtn.innerHTML = 'Scan Now →';
+                    }, 800);
+
+                } else if (data.state === 'FAILURE' || data.status === 'failed') {
+                    handleError(data.error || "Scan failed unexpectedly.");
                     scanBtn.disabled = false;
-                    scanBtn.textContent = 'Scan Now â†’';
-                } else if (data.status === 'FAILURE') {
-                    handleError("Scanner engine encountered a critical error.");
+                    scanBtn.innerHTML = 'Scan Now →';
                 } else {
-                    // Still processing
-                    scanStatus.textContent = `Scanning ${document.getElementById('targetUrl').value}... Status: ${data.status}`;
-                    setTimeout(checkStatus, 3000); // Check again in 3 seconds
+                    // Keep polling if not finished
+                    setTimeout(checkStatus, 2000);
                 }
             } catch (e) {
-                handleError("Lost connection to status server.");
+                console.error("Poll error:", e);
+                // Retry on network blip, don't crash
+                setTimeout(checkStatus, 3000);
             }
         };
 
+        // Start the loop
         checkStatus();
     }
 
     function displayResults(data) {
         const scanStatus = document.getElementById('scanStatus');
+        const riskLevel = data.risk_level || 'UNKNOWN';
+        const riskScore = data.risk_score || 0;
+        const findings = data.findings || [];
+        
+        // Get severity breakdown
+        const severityBreakdown = data.scan_details?.severity_breakdown || {};
+        const breakdownHTML = Object.entries(severityBreakdown)
+            .filter(([_, count]) => count > 0)
+            .map(([severity, count]) => {
+                const colors = {
+                    'CRITICAL': 'bg-red-600',
+                    'HIGH': 'bg-orange-600',
+                    'MEDIUM': 'bg-yellow-500',
+                    'LOW': 'bg-green-600'
+                };
+                return `<span class="${colors[severity]} text-white px-2 py-1 rounded text-xs font-bold mr-2">${severity}: ${count}</span>`;
+            }).join('');
+        
         scanStatus.className = "text-left mt-6";
         scanStatus.innerHTML = `
             <div class="p-6 bg-zinc-800/80 border border-zinc-700 rounded-xl shadow-2xl">
@@ -540,26 +618,69 @@ async function loadHistory() {
                     <h3 class="text-white font-bold">Analysis for ${data.target}</h3>
                     <span class="px-3 py-1 bg-red-600/20 text-red-500 rounded-full text-xs font-bold">${data.risk_level}</span>
                 </div>
+                
+                <div class="mb-4 p-3 bg-zinc-900/50 rounded">
+                    <p class="text-gray-400 text-sm mb-1"><b>Target:</b> ${data.target}</p>
+                    <p class="text-gray-400 text-sm"><b>Scan Date:</b> ${data.scan_date}</p>
+                </div>
+                
                 <div class="grid grid-cols-2 gap-4 mb-4">
                     <div class="p-3 bg-zinc-900 rounded-lg text-center">
                         <p class="text-gray-500 text-xs uppercase font-bold">Risk Score</p>
                         <p class="text-3xl font-bold text-red-500">${data.risk_score}</p>
+
                     </div>
                     <div class="p-3 bg-zinc-900 rounded-lg text-center">
-                        <p class="text-gray-500 text-xs uppercase font-bold">Findings</p>
+                        <p class="text-gray-500 text-xs uppercase font-bold">Total Findings</p>
                         <p class="text-3xl font-bold text-white">${data.findings.length}</p>
                     </div>
                 </div>
-                <div class="space-y-2">
-                    ${data.findings.slice(0, 3).map(f => `
-                        <div class="text-sm p-3 bg-zinc-900/50 rounded border-l-4 border-red-600">
-                            <p class="text-white font-semibold">${f.title}</p>
-                            <p class="text-gray-400 text-xs">${f.description.substring(0, 100)}...</p>
-                        </div>
-                    `).join('')}
+                
+                ${breakdownHTML ? `
+                <div class="mb-4 p-3 bg-zinc-900/50 rounded">
+                    <p class="text-gray-400 text-xs font-bold mb-2">SEVERITY BREAKDOWN:</p>
+                    ${breakdownHTML}
+                </div>
+                ` : ''}
+                
+                ${data.findings.length> 0 ? `
+                <div class="mb-4">
+                    <p class="text-gray-400 text-xs font-bold mb-2">TOP FINDINGS:</p>
+                    <div class="space-y-2">
+                        ${data.findings.slice(0, 3).map(f => {
+                            const severityColor = {
+                                'CRITICAL': 'border-red-600',
+                                'HIGH': 'border-orange-600',
+                                'MEDIUM': 'border-yellow-500',
+                                'LOW': 'border-green-600'
+                            }[f.severity] || 'border-gray-600';
+                            
+                            return `
+                            <div class="text-sm p-3 bg-zinc-900/50 rounded border-l-4 ${severityColor}">
+                                <div class="flex items-start justify-between mb-1">
+                                    <p class="text-white font-semibold">${f.title}</p>
+                                    <span class="text-xs px-2 py-0.5 bg-zinc-800 text-gray-400 rounded ml-2">${f.category || 'General'}</span>
+                                </div>
+                                <p class="text-gray-400 text-xs">${(f.description || '').substring(0, 120)}...</p>
+                            </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+                ` : '<p class="text-green-400 text-sm">✓ No vulnerabilities detected</p>'}
+                
+                <div class="mt-4 pt-4 border-t border-zinc-700 flex items-center justify-between">
+                    <p class="text-gray-500 text-xs">Full detailed report available below</p>
+                    <button onclick="window.scrollTo({top: document.getElementById('historyBody').offsetTop - 100, behavior: 'smooth'})" 
+                        class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-xs font-bold transition-all">
+                        View Full Report ↓
+                    </button>
                 </div>
             </div>
         `;
+        
+        // Refresh history to show new scan
+        setTimeout(() => loadHistory(), 1000);
     }
 
     function handleError(msg) {
