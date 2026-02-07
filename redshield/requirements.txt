@@ -5,3 +5,7 @@ redis
 gunicorn
 requests
 reportlab
+
+redsgpjw_reddb
+redsgpjw_redshield
+6$%6_v;trQ.f

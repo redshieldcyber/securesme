@@ -7,6 +7,7 @@ services:
 
   web:
     build: .
+    restart: always
     command: gunicorn --bind 0.0.0.0:5000 app:app
     env_file:
       - .env
@@ -25,6 +26,7 @@ services:
 
   worker:
     build: .
+    restart: always
     command: celery -A tasks worker --loglevel=info
     environment:
       - REDIS_URL=redis://broker:6379/0
