@@ -401,15 +401,46 @@
     // ============================================
     const API_URL = window.location.origin;
     
-    // Create a unique session ID for this browser tab
-    const SESSION_ID = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+// Get or create persistent session ID
+function getOrCreateSessionId() {
+    const STORAGE_KEY = 'redshield_session_id';
+    let sessionId = localStorage.getItem(STORAGE_KEY);
     
-    // Display Session ID in UI so user knows it's active
-    document.addEventListener('DOMContentLoaded', () => {
-        const sidDisplay = document.getElementById('displaySessionId');
-        if(sidDisplay) sidDisplay.textContent = SESSION_ID.substr(0, 16) + '...';
-        loadHistory();
-    });
+    if (!sessionId) {
+        sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        localStorage.setItem(STORAGE_KEY, sessionId);
+        console.log('🆕 Created new session:', sessionId);
+    } else {
+        console.log('♻️ Restored session:', sessionId);
+    }
+    return sessionId;
+}
+
+const SESSION_ID = getOrCreateSessionId();
+
+document.addEventListener('DOMContentLoaded', () => {
+    const sidDisplay = document.getElementById('displaySessionId');
+    if(sidDisplay) {
+        sidDisplay.textContent = SESSION_ID.substr(0, 16) + '...';
+        sidDisplay.style.cursor = 'pointer';
+        sidDisplay.title = 'Click to copy';
+        sidDisplay.addEventListener('click', () => {
+            navigator.clipboard.writeText(SESSION_ID);
+            const orig = sidDisplay.textContent;
+            sidDisplay.textContent = '✓ Copied!';
+            setTimeout(() => sidDisplay.textContent = orig, 2000);
+        });
+    }
+    loadHistory();
+});
+
+// Reset session function
+function resetSession() {
+    if (confirm('Start a new session? Previous scans will be hidden.')) {
+        localStorage.removeItem('redshield_session_id');
+        location.reload();
+    }
+}
 
     async function runScan() {
         const targetInput = document.getElementById('targetUrl');
