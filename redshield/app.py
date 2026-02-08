@@ -36,7 +36,7 @@ def check_auth(username, password):
     """Check if a username/password combination is valid."""
     # Ensure variables exist before comparing
     if not ADMIN_USER or not ADMIN_PASS:
-        print("âš ï¸ Warning: Admin credentials not set in environment!")
+        print("⚠️ Warning: Admin credentials not set in environment!")
         return False
     return username == ADMIN_USER and password == ADMIN_PASS
 
@@ -76,40 +76,52 @@ def run_scan():
 @app.route('/status/<task_id>')
 def get_status(task_id):
     result = celery_app.AsyncResult(task_id)
-    
+
     if result.state == 'PENDING':
         response = {
+            'state': 'PENDING',  # Added 'state' field for frontend compatibility
             'status': 'pending',
             'progress': 0,
-            'message': 'Waiting to start...',
+            'status_message': 'Waiting to start...',  # Changed to status_message
             'logs': []
         }
     elif result.state == 'PROGRESS':
         response = {
+            'state': 'PROGRESS',  # Added 'state' field
             'status': 'progress',
             'progress': result.info.get('progress', 0),
-            'message': result.info.get('status', ''),
-            'logs': result.info.get('logs', []) # Critical for Live Logs
+            'status_message': result.info.get('status', ''),  # Changed to status_message
+            'logs': result.info.get('logs', [])
         }
     elif result.state == 'SUCCESS':
+        # FIXED: Extract pdf_filename from result.result, not result.info
+        result_data = result.result or {}
+        pdf_filename = result_data.get('pdf_filename')
+        
         response = {
+            'state': 'SUCCESS',  # Added 'state' field for frontend
             'status': 'completed',
             'progress': 100,
-            'results': result.result
+            'results': result_data.get('results', result_data),
+            'pdf_filename': pdf_filename,
+            'status_message': 'Scan completed successfully!',
+            'logs': result_data.get('logs', [])
         }
     elif result.state == 'FAILURE':
         response = {
+            'state': 'FAILURE',  # Added 'state' field
             'status': 'failed',
             'progress': 0,
-            'message': str(result.info)
+            'status_message': str(result.info)
         }
     else:
         response = {
+            'state': result.state,  # Added 'state' field
             'status': result.state.lower(),
             'progress': 0,
-            'message': 'Processing...'
+            'status_message': 'Processing...'
         }
-    
+
     return jsonify(response)
 
 # API to fetch past scans

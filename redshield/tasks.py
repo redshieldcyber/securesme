@@ -131,7 +131,13 @@ def execute_security_scan(self, target, session_id=None): # Added session_id par
             }
         )
         
-        return results    
+        return {
+            'status': 'completed',
+            'results': results,
+            'pdf_filename': pdf_filename,
+            'scan_id': scan_id,
+            'logs': results.get('logs', [])
+        }    
 
     except Exception as e:
         print(f"[!] Scan error: {str(e)}")

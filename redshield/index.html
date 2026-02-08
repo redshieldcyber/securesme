@@ -421,35 +421,38 @@
 
         // UI State: Initiation
         scanBtn.disabled = true;
-        scanBtn.innerHTML = '<span class="animate-pulse">  Initializing...</span>';
+        scanBtn.innerHTML = '<span class="animate-pulse">Initializing...</span>';
         scanStatus.className = "text-blue-400 text-sm mt-4 animate-pulse";
         scanStatus.textContent = "Queuing security task...";
         document.getElementById('progressContainer').classList.remove('hidden');
 
         try {
-            // 1. Request to START the scan (sending session_id)
             const response = await fetch(`${API_URL}/run-scan`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
                     target_url: target,
-                    session_id: SESSION_ID // <-- IMPORTANT: Sending Session ID
+                    session_id: SESSION_ID 
                 })
             });
 
             const initData = await response.json();
 
             if (initData.status === 'pending') {
-                const taskId = initData.task_id;
-                // 2. Begin Polling for results
-                pollStatus(taskId);
+                pollStatus(initData.task_id);
             } else {
                 throw new Error(initData.message || 'Failed to queue scan');
             }
-
         } catch (e) {
-            handleError("Connection error. Is the Celery worker running?");
+            handleError("Connection error. Is the worker running?");
+            resetScanButton();
         }
+    }
+
+    function resetScanButton() {
+        const scanBtn = document.getElementById('scanBtn');
+        scanBtn.disabled = false;
+        scanBtn.innerHTML = 'Scan Now →';
     }
 
  
@@ -525,7 +528,6 @@
     }
 
     async function pollStatus(taskId) {
-        const scanBtn = document.getElementById('scanBtn');
         const progressBar = document.getElementById('progressBar');
         const progressText = document.getElementById('progressText');
         const progressPercent = document.getElementById('progressPercent');
@@ -536,52 +538,42 @@
                 const response = await fetch(`${API_URL}/status/${taskId}`);
                 const data = await response.json();
 
-                const pct = data.progress || 0;
+                // Update UI with current progress/logs
+                const pct = data.progress || (data.state === 'SUCCESS' ? 100 : 0);
                 if (progressBar) progressBar.style.width = `${pct}%`;
                 if (progressPercent) progressPercent.textContent = `${pct}%`;
+                if (data.status_message) progressText.textContent = data.status_message;
 
-                if (data.status_message && progressText) {
-                    progressText.textContent = data.status_message;
-                }
-                
-                // Fallback for different message keys
-                if (data.message && progressText) {
-                    progressText.textContent = data.message;
-                }
-
-                if (data.logs && data.logs.length > 0 && scanLogs) {
+                if (data.logs && scanLogs) {
                     scanLogs.innerHTML = data.logs.map(log => 
-                        `<div class="mb-1">
-                            <span class="text-gray-500">[${log.time}]</span> 
-                            <span class="${log.level === 'error' ? 'text-red-500' : 'text-green-400'}">${log.message}</span>
-                        </div>`
+                        `<div class="mb-1"><span class="text-gray-500">[${log.time || 'SCAN'}]</span> 
+                        <span class="${log.level === 'error' ? 'text-red-500' : 'text-green-400'}">${log.message}</span></div>`
                     ).join('');
                     scanLogs.scrollTop = scanLogs.scrollHeight;
                 }
 
-                if (data.state === 'SUCCESS' || data.status === 'completed') {
-                    if (progressBar) progressBar.style.width = '100%';
-                    if (progressPercent) progressPercent.textContent = '100%';
-                    
-                    setTimeout(() => {
-                        displayResults(data.results || data); 
-                        scanBtn.disabled = false;
-                        scanBtn.innerHTML = 'Scan Now →';
-                    }, 800);
-
-                } else if (data.state === 'FAILURE' || data.status === 'failed') {
-                    handleError(data.error || "Scan failed unexpectedly.");
-                    scanBtn.disabled = false;
-                    scanBtn.innerHTML = 'Scan Now →';
-                } else {
+                // SUCCESS STATE: Handle completion
+                if (data.state === 'SUCCESS') {
+                    progressText.textContent = "Scan Completed!";
+                    // Use the results returned in the success state to show reports
+                    if (typeof displayResults === 'function') {
+                        displayResults(data.results); 
+                    }
+                    resetScanButton();
+                    if (typeof loadHistory === 'function') loadHistory();
+                } 
+                else if (data.state === 'FAILURE') {
+                    handleError(data.error || "Scan failed.");
+                    resetScanButton();
+                } 
+                else {
                     setTimeout(checkStatus, 2000);
                 }
             } catch (e) {
-                console.error("Poll error:", e);
+                console.error("Polling error:", e);
                 setTimeout(checkStatus, 3000);
             }
         };
-
         checkStatus();
     }
 
