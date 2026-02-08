@@ -15,7 +15,7 @@ REPORTS_DIR = '/app/data/reports'
 celery = Celery('tasks', broker=REDIS_URL, backend=REDIS_URL)
 
 @celery.task(name='tasks.execute_security_scan', bind=True)
-def execute_security_scan(self, target):
+def execute_security_scan(self, target, session_id=None): # Added session_id param    
     try:
         # Update progress: Starting
         self.update_state(
@@ -33,7 +33,7 @@ def execute_security_scan(self, target):
         scanner = RedShieldScanner(target, progress_callback=progress_callback)
         results = scanner.run_full_scan()
     
-        # Determine risk level for the database
+        # Determine risk level
         score = results.get('risk_score', 0)
         level = "LOW"
         if score >= 75: level = "CRITICAL"
@@ -50,22 +50,13 @@ def execute_security_scan(self, target):
             }
         )
 
-        # Persistence Logic
-        os.makedirs('/app/data', exist_ok=True)
-        conn = sqlite3.connect(DB_PATH)
-        c = conn.cursor()
-        c.execute('''CREATE TABLE IF NOT EXISTS scans
-                     (id INTEGER PRIMARY KEY AUTOINCREMENT, 
-                      target TEXT, date TEXT, risk_level TEXT, 
-                      risk_score INTEGER, findings_count INTEGER,
-                      pdf_filename TEXT)''')
-        
         # Generate PDF filename
         pdf_filename = None
         pdf_path = None
 
         try:
             os.makedirs(REPORTS_DIR, exist_ok=True)
+            # Create safe filename
             safe_target = "".join(c for c in target if c.isalnum() or c in ('-', '_', '.'))
             safe_target = safe_target[:50]
             timestamp = results['scan_date'].replace(' ', '_').replace(':', '-')
@@ -83,10 +74,9 @@ def execute_security_scan(self, target):
             
             report_gen = VulnerabilityReportGenerator(results, pdf_path)
             if report_gen.generate():
-                # Verify file was created
                 if os.path.exists(pdf_path):
                     file_size = os.path.getsize(pdf_path)
-                    print(f"[âœ“] PDF generated successfully: {pdf_filename} ({file_size} bytes)")
+                    print(f"[✓] PDF generated successfully: {pdf_filename} ({file_size} bytes)")
                     results['pdf_filename'] = pdf_filename
                 else:
                     print(f"[!] PDF generation claimed success but file doesn't exist")
@@ -100,32 +90,37 @@ def execute_security_scan(self, target):
             traceback.print_exc()
             pdf_filename = None 
         
-        # --- Persistence Logic (Fixed) ---
+        # --- Persistence Logic ---
         os.makedirs('/app/data', exist_ok=True)
 
-        # Save to database with pdf_filename
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
 
-        # Ensure table exists with all column
+        # UPDATED: Correct Schema Definition (Matches init_db.py)
+        # This ensures if tasks.py runs first, it creates the CORRECT table
         c.execute('''CREATE TABLE IF NOT EXISTS scans
                      (id INTEGER PRIMARY KEY AUTOINCREMENT, 
-                      target TEXT, date TEXT, risk_level TEXT, 
-                      risk_score INTEGER, findings_count INTEGER,
-                      results_json TEXT, pdf_filename TEXT)''')
+                      session_id TEXT,
+                      target TEXT, 
+                      date TEXT, 
+                      risk_level TEXT, 
+                      risk_score INTEGER, 
+                      findings_count INTEGER,
+                      results_json TEXT, 
+                      pdf_filename TEXT)''')
 
-        # Insert with results_json AND pdf_filename
-        c.execute("""INSERT INTO scans (target, date, risk_level, risk_score, findings_count, results_json, pdf_filename) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?)""", # <--- Added the 7th Question Mark
-                (results['target'], results['scan_date'], level, score, 
-                len(results.get('findings', [])), json.dumps(results), pdf_filename))
+        # Insert query
+        c.execute("""INSERT INTO scans 
+                    (session_id, target, date, risk_level, risk_score, findings_count, results_json, pdf_filename) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", 
+            (session_id, results['target'], results['scan_date'], level, score, 
+            len(results.get('findings', [])), json.dumps(results), pdf_filename))
+        
         scan_id = c.lastrowid
         conn.commit()
         conn.close()
         print(f"[✓] Scan saved to database (ID: {scan_id})")
-        print(f"[✓] PDF filename in DB: {pdf_filename}")
 
-    
         # Final update
         self.update_state(
             state='PROGRESS',

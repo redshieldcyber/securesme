@@ -12,6 +12,7 @@ def init_db():
     # Create table with ALL required columns
     c.execute('''CREATE TABLE IF NOT EXISTS scans
                 (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 session_id TEXT,
                  target TEXT NOT NULL,
                  date TEXT NOT NULL,
                  risk_level TEXT,
@@ -44,6 +45,9 @@ def init_db():
         print("⚠️  Adding missing results_json column...")
         c.execute("ALTER TABLE scans ADD COLUMN results_json TEXT")
     
+    if 'session_id' not in columns:
+        c.execute("ALTER TABLE scans ADD COLUMN session_id TEXT")
+
     conn.commit()
     conn.close()
     print(f"✅ Database initialized at {DB_PATH}")

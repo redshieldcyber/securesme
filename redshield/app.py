@@ -64,11 +64,13 @@ def index():
 def run_scan():
     data = request.get_json()
     target = data.get('target_url', '').strip()
+    session_id = data.get('session_id')
+
     if not target:
         return jsonify({"status": "error", "message": "No target provided"}), 400
     
     # Send to background worker
-    task = celery_app.send_task('tasks.execute_security_scan', args=[target])
+    task = celery_app.send_task('tasks.execute_security_scan', args=[target, session_id])
     return jsonify({"status": "pending", "task_id": task.id})
 
 @app.route('/status/<task_id>')
@@ -113,12 +115,17 @@ def get_status(task_id):
 # API to fetch past scans
 @app.route('/api/history', methods=['GET'])
 def get_history():
-    if not os.path.exists(DB_PATH):
+    """if not os.path.exists(DB_PATH):
+        return jsonify([])"""
+    # Filter history by session_id passed as a query parameter
+    session_id = request.args.get('session_id')
+    if not session_id:
         return jsonify([])
+    
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     c = conn.cursor()
-    c.execute("SELECT * FROM scans ORDER BY id DESC LIMIT 10")
+    c.execute("SELECT * FROM scans WHERE session_id = ? ORDER BY id DESC LIMIT 10", (session_id,))    
     history = [dict(row) for row in c.fetchall()]
     conn.close()
     return jsonify(history)

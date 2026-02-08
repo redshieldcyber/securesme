@@ -13,7 +13,6 @@
     </style>
 </head>
 <body class="bg-zinc-900 text-gray-100">
-    <!-- Sticky Navigation -->
     <nav class="sticky top-0 z-50 bg-zinc-900/95 backdrop-blur-sm border-b border-red-600/20">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16">
@@ -30,7 +29,6 @@
         </div>
     </nav>
 
-    <!-- Hero Section -->
     <section class="relative overflow-hidden">
         <div class="absolute inset-0 bg-gradient-to-br from-red-600/10 via-zinc-900 to-zinc-900"></div>
         <div class="absolute inset-0" style="background-image: radial-gradient(circle at 2px 2px, rgba(220, 38, 38, 0.1) 1px, transparent 0); background-size: 40px 40px;"></div>
@@ -82,12 +80,16 @@
         </div>
     </section>
     
-    <!-- Recent Scan History -->
     <section class="py-12 bg-zinc-900/50">
         <div class="max-w-7xl mx-auto px-4">
-            <h2 class="text-2xl font-bold mb-6 flex items-center">
-                <span class="text-red-600 mr-2"></span> Recent Scan History
-            </h2>
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold flex items-center">
+                    <span class="text-red-600 mr-2"></span> Session Scan History
+                </h2>
+                <div class="text-xs text-gray-500 bg-zinc-800 px-3 py-1 rounded-full border border-zinc-700">
+                    Session ID: <span id="displaySessionId" class="font-mono text-red-500">Generating...</span>
+                </div>
+            </div>
             <div class="bg-zinc-800 border border-zinc-700 rounded-xl overflow-hidden">
                 <table class="w-full text-left border-collapse">
                     <thead>
@@ -95,7 +97,7 @@
                             <th class="p-4">Target</th>
                             <th class="p-4">Date</th>
                             <th class="p-4">Risk Level</th>
-                            <th class="p-4 text-center">Findings</th>
+                            <th class="p-4 text-center">Report</th>
                         </tr>
                     </thead>
                     <tbody id="historyBody" class="text-gray-300">
@@ -105,8 +107,7 @@
         </div>
     </section>
 
-    <!-- Services Grid -->
-     <section class="py-24 bg-zinc-900">
+    <section class="py-24 bg-zinc-900">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-16">
                 <h2 class="text-4xl font-bold mb-4">Security <span class="text-red-600">Services</span></h2>
@@ -114,7 +115,6 @@
             </div>
             
             <div class="grid md:grid-cols-3 gap-8">
-                <!-- External Scan -->
                 <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8 hover:border-red-600/50 transition-all duration-300 group">
                     <div class="w-14 h-14 bg-red-600/10 rounded-lg flex items-center justify-center mb-6 group-hover:bg-red-600/20 transition-all">
                         <svg class="w-7 h-7 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -139,7 +139,6 @@
                     </ul>
                 </div>
 
-                <!-- Cloud Audit -->
                 <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8 hover:border-red-600/50 transition-all duration-300 group">
                     <div class="w-14 h-14 bg-red-600/10 rounded-lg flex items-center justify-center mb-6 group-hover:bg-red-600/20 transition-all">
                         <svg class="w-7 h-7 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -164,7 +163,6 @@
                     </ul>
                 </div>
 
-                <!-- Compliance -->
                 <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8 hover:border-red-600/50 transition-all duration-300 group">
                     <div class="w-14 h-14 bg-red-600/10 rounded-lg flex items-center justify-center mb-6 group-hover:bg-red-600/20 transition-all">
                         <svg class="w-7 h-7 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -192,7 +190,6 @@
         </div>
     </section>
 
-    <!-- Pricing Section -->
     <section class="py-24 bg-black/30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-16">
@@ -201,7 +198,6 @@
             </div>
             
             <div class="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-                <!-- Starter -->
                 <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8">
                     <h3 class="text-xl font-bold mb-2">Starter</h3>
                     <p class="text-gray-400 mb-6">For small teams</p>
@@ -232,7 +228,6 @@
                     </button>
                 </div>
 
-                <!-- Standard (Most Popular) -->
                 <div class="bg-zinc-800 border-2 border-red-600 rounded-xl p-8 relative transform md:scale-105 shadow-2xl shadow-red-600/20">
                     <div class="absolute -top-4 left-1/2 transform -translate-x-1/2">
                         <span class="bg-red-600 text-white px-4 py-1 rounded-full text-sm font-bold">MOST POPULAR</span>
@@ -270,7 +265,6 @@
                     </button>
                 </div>
 
-                <!-- Enterprise -->
                 <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8">
                     <h3 class="text-xl font-bold mb-2">Compliance Ready</h3>
                     <p class="text-gray-400 mb-6">For regulated industries</p>
@@ -308,7 +302,6 @@
         </div>
     </section>
 
-    <!-- Contact Form (Secure Portal) -->
     <section id="contact-portal" class="py-24 bg-zinc-900/50">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="bg-zinc-800 border border-red-600/30 rounded-xl overflow-hidden shadow-2xl">
@@ -388,7 +381,6 @@
         </div>
     </section>
 
-    <!-- Footer -->
     <footer class="bg-black border-t border-zinc-800 py-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col md:flex-row justify-between items-center">
@@ -404,7 +396,20 @@
     </footer>
 
 <script>
+    // ============================================
+    // SESSION MANAGEMENT - Unique per browser tab
+    // ============================================
     const API_URL = window.location.origin;
+    
+    // Create a unique session ID for this browser tab
+    const SESSION_ID = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    // Display Session ID in UI so user knows it's active
+    document.addEventListener('DOMContentLoaded', () => {
+        const sidDisplay = document.getElementById('displaySessionId');
+        if(sidDisplay) sidDisplay.textContent = SESSION_ID.substr(0, 16) + '...';
+        loadHistory();
+    });
 
     async function runScan() {
         const targetInput = document.getElementById('targetUrl');
@@ -416,16 +421,20 @@
 
         // UI State: Initiation
         scanBtn.disabled = true;
-        scanBtn.innerHTML = '<span class="animate-pulse"> Initializing...</span>';
+        scanBtn.innerHTML = '<span class="animate-pulse">  Initializing...</span>';
         scanStatus.className = "text-blue-400 text-sm mt-4 animate-pulse";
         scanStatus.textContent = "Queuing security task...";
+        document.getElementById('progressContainer').classList.remove('hidden');
 
         try {
-            // 1. Request to START the scan
+            // 1. Request to START the scan (sending session_id)
             const response = await fetch(`${API_URL}/run-scan`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ target_url: target })
+                body: JSON.stringify({ 
+                    target_url: target,
+                    session_id: SESSION_ID // <-- IMPORTANT: Sending Session ID
+                })
             });
 
             const initData = await response.json();
@@ -446,20 +455,21 @@
  
     async function loadHistory() {
         try {
-            const response = await fetch('/api/history');
+            // Fetch history filtered by this Session ID
+            const response = await fetch(`${API_URL}/api/history?session_id=${SESSION_ID}`);
             
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
             
             const data = await response.json();
-            const tbody = document.getElementById('historyBody'); // FIXED: was historyTableBody
+            const tbody = document.getElementById('historyBody');
             
             if (!data || data.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="4" class="p-4 text-center text-gray-500">
-                            No previous scans found.
+                        <td colspan="4" class="p-8 text-center text-gray-500">
+                            No scans in this session yet.
                         </td>
                     </tr>
                 `;
@@ -471,19 +481,19 @@
                 
                 return `
                     <tr class="border-t border-zinc-700 hover:bg-zinc-700/30 transition-colors">
-                        <td class="p-4 font-semibold">${scan.target || 'Unknown'}</td>
+                        <td class="p-4 font-semibold font-mono text-sm">${scan.target || 'Unknown'}</td>
                         <td class="p-4 text-sm text-gray-400">${scan.date || 'Unknown'}</td>
                         <td class="p-4">
                             <span class="px-2 py-1 rounded text-xs font-bold ${riskClass}">
                                 ${scan.risk_level || 'UNKNOWN'}
                             </span>
                         </td>
-                        <td class="p-4 text-right">
+                        <td class="p-4 text-center">
                             ${scan.pdf_filename ? 
                                 `<a href="/download/${scan.pdf_filename}" 
-                                    class="inline-block bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-xs font-bold transition-all"
+                                    class="inline-block bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs font-bold transition-all"
                                     download>
-                                    📄 Download PDF
+                                    Download PDF
                                 </a>` : 
                                 `<span class="text-gray-500 text-xs italic">Processing...</span>`
                             }
@@ -504,21 +514,17 @@
         }
     }
 
-        function getRiskClass(level) {
-            const classes = {
-                'CRITICAL': 'bg-red-600 text-white',
-                'HIGH': 'bg-orange-600 text-white',
-                'MEDIUM': 'bg-yellow-500 text-black',
-                'LOW': 'bg-green-600 text-white'
-            };
-            return classes[level] || 'bg-zinc-600 text-white';
-        }
-
-        // Modern listener: runs as soon as HTML is ready
-        document.addEventListener('DOMContentLoaded', loadHistory);
+    function getRiskClass(level) {
+        const classes = {
+            'CRITICAL': 'bg-red-600 text-white',
+            'HIGH': 'bg-orange-600 text-white',
+            'MEDIUM': 'bg-yellow-500 text-black',
+            'LOW': 'bg-green-600 text-white'
+        };
+        return classes[level] || 'bg-zinc-600 text-white';
+    }
 
     async function pollStatus(taskId) {
-        // 1. Get references to your new UI elements
         const scanBtn = document.getElementById('scanBtn');
         const progressBar = document.getElementById('progressBar');
         const progressText = document.getElementById('progressText');
@@ -530,19 +536,19 @@
                 const response = await fetch(`${API_URL}/status/${taskId}`);
                 const data = await response.json();
 
-                // --- NEW FEATURE: LIVE VISUALS ---
-                // Update the width of the bar based on backend progress
                 const pct = data.progress || 0;
                 if (progressBar) progressBar.style.width = `${pct}%`;
                 if (progressPercent) progressPercent.textContent = `${pct}%`;
 
-                // Update the text status (e.g., "Running Nmap...")
-                // We check data.status_message because your tasks.py sends 'status' in the meta dict
                 if (data.status_message && progressText) {
                     progressText.textContent = data.status_message;
                 }
+                
+                // Fallback for different message keys
+                if (data.message && progressText) {
+                    progressText.textContent = data.message;
+                }
 
-                // Update the Terminal Logs
                 if (data.logs && data.logs.length > 0 && scanLogs) {
                     scanLogs.innerHTML = data.logs.map(log => 
                         `<div class="mb-1">
@@ -550,24 +556,15 @@
                             <span class="${log.level === 'error' ? 'text-red-500' : 'text-green-400'}">${log.message}</span>
                         </div>`
                     ).join('');
-                    scanLogs.scrollTop = scanLogs.scrollHeight; // Auto-scroll to bottom
+                    scanLogs.scrollTop = scanLogs.scrollHeight;
                 }
-                // ---------------------------------
 
-                // --- EXISTING LOGIC PRESERVED ---
                 if (data.state === 'SUCCESS' || data.status === 'completed') {
-                    // Ensure bar is full
                     if (progressBar) progressBar.style.width = '100%';
                     if (progressPercent) progressPercent.textContent = '100%';
                     
-                    // Small delay to let user see 100% before showing results
                     setTimeout(() => {
-                        // HIDE Progress Bar (Optional - remove this line if you want it to stay)
-                        // document.getElementById('progressContainer').classList.add('hidden');
-                        
-                        // CALL YOUR EXISTING RESULT FUNCTION
                         displayResults(data.results || data); 
-                        
                         scanBtn.disabled = false;
                         scanBtn.innerHTML = 'Scan Now →';
                     }, 800);
@@ -577,24 +574,20 @@
                     scanBtn.disabled = false;
                     scanBtn.innerHTML = 'Scan Now →';
                 } else {
-                    // Keep polling if not finished
                     setTimeout(checkStatus, 2000);
                 }
             } catch (e) {
                 console.error("Poll error:", e);
-                // Retry on network blip, don't crash
                 setTimeout(checkStatus, 3000);
             }
         };
 
-        // Start the loop
         checkStatus();
     }
 
     function displayResults(data) {
         const scanStatus = document.getElementById('scanStatus');
         const riskLevel = data.risk_level || 'UNKNOWN';
-        const riskScore = data.risk_score || 0;
         const findings = data.findings || [];
         
         // Get severity breakdown
@@ -643,7 +636,7 @@
                 </div>
                 ` : ''}
                 
-                ${data.findings.length> 0 ? `
+                ${data.findings.length > 0 ? `
                 <div class="mb-4">
                     <p class="text-gray-400 text-xs font-bold mb-2">TOP FINDINGS:</p>
                     <div class="space-y-2">
@@ -687,9 +680,9 @@
         const scanStatus = document.getElementById('scanStatus');
         const scanBtn = document.getElementById('scanBtn');
         scanStatus.className = "text-red-500 text-sm mt-4";
-        scanStatus.textContent = `âŒ ${msg}`;
+        scanStatus.textContent = `✖ ${msg}`;
         scanBtn.disabled = false;
-        scanBtn.textContent = 'Scan Now â†’';
+        scanBtn.textContent = 'Scan Now →';
     }
 
     document.getElementById('targetUrl').addEventListener('keypress', (e) => {
@@ -697,7 +690,7 @@
     });
 
 
-        // Contact Form Submission
+    // Contact Form Submission
     document.getElementById('contactForm').addEventListener('submit', async function(e) {
         e.preventDefault();
         
@@ -763,7 +756,6 @@
             submitBtn.textContent = 'Submit Secure Request →';
         }
     });
-
 </script>
 </body>
 </html>
