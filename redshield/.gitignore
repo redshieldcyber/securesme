@@ -1,7 +1,14 @@
+# Database files
 *.db
 *.sqlite
+*.sqlite3
 redshield.db
+
+# Upload directories
+uploads/
 data/
+reports/
+*.pdf
 data/reports/report_*.pdf
 
 # Byte-compiled / optimized / DLL files
@@ -62,7 +69,10 @@ cover/
 *.pot
 
 # Django stuff:
+# Logs
 *.log
+logs/
+*.log.*
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
@@ -133,6 +143,20 @@ ipython_config.py
 # PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
 __pypackages__/
 
+# --- SECRETS & CREDENTIALS (CRITICAL) ---
+# These should NEVER be committed
+.env.secrets
+.env.local
+.env.production
+*.secrets
+*.key
+*.pem
+*.p12
+*.pfx
+credentials.json
+secrets.json
+config.secret.*
+
 # Celery stuff
 celerybeat-schedule
 celerybeat.pid
@@ -149,6 +173,10 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+.env.*
+!.env.example
+!.env.template
+
 
 # Spyder project settings
 .spyderproject
@@ -211,3 +239,106 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+
+# --- DOCKER ---
+# Don't ignore docker-compose.yml itself, but ignore overrides
+docker-compose.override.yml
+docker-compose.local.yml
+
+# --- IDE / EDITOR ---
+# VSCode
+.vscode/
+*.code-workspace
+
+# PyCharm
+.idea/
+*.iml
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# --- OS ---
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+.directory
+.Trash-*
+
+# --- BACKUP FILES ---
+*.bak
+*.backup
+*.old
+*.orig
+*.tmp
+
+# --- TESTING ---
+.coverage
+htmlcov/
+.pytest_cache/
+.hypothesis/
+
+# --- MISC ---
+# Compiled assets
+*.css.map
+*.js.map
+
+# Temporary files
+tmp/
+temp/
+cache/
+
+# ======================================================
+# ALLOWED FILES (Examples)
+# ======================================================
+# These are explicitly allowed even if they match patterns above:
+# !.env.example
+# !.env.template
+# !example.secrets.template

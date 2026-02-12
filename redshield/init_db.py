@@ -21,7 +21,7 @@ def init_db():
                  results_json TEXT,
                  pdf_filename TEXT)''')
     
-        # NEW: Contacts table
+    # Contacts table
     c.execute('''CREATE TABLE IF NOT EXISTS contacts
                 (id INTEGER PRIMARY KEY AUTOINCREMENT,
                  full_name TEXT NOT NULL,

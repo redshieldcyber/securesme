@@ -5,3 +5,9 @@ redis
 gunicorn
 requests
 reportlab
+
+# Security libraries
+flask-limiter
+itsdangerous
+markupsafe
+email-validator

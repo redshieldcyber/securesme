@@ -7,16 +7,30 @@ import socket
 from datetime import datetime
 from urllib.parse import urlparse
 
+# SECURITY: Import validator to prevent command injection and SSRF
+from validators import validate_scan_target, ValidationError
+
 class RedShieldScanner:
     def __init__(self, target, progress_callback=None):
         self.original_target = target
-        self.target = self._normalize_target(target)
-        self.domain = self._extract_domain(self.target)
         self.progress_callback = progress_callback
         self.logs = []
         
+        # CRITICAL SECURITY FIX: Validate target BEFORE any processing
+        # This prevents:
+        # - Command injection (e.g., "google.com; rm -rf /")
+        # - SSRF attacks (e.g., "127.0.0.1", "169.254.169.254")
+        # - DNS rebinding attacks
+        # - Path traversal attempts
+        try:
+            validated_target = validate_scan_target(target)
+            self.target = self._normalize_target(validated_target)
+            self.domain = self._extract_domain(self.target)
+        except ValidationError as e:
+            raise ValueError(f"Security validation failed: {str(e)}")
+        
         if not self.domain or self.domain.startswith('-'):
-            raise ValueError("Invalid target format")
+            raise ValueError("Invalid target format after validation")
 
         # Environment-aware tool paths
         self.nmap_path = os.getenv('NMAP_PATH', shutil.which('nmap'))
@@ -208,9 +222,9 @@ class RedShieldScanner:
                         self.add_log(f"[{severity}] {vuln_name}", log_level)
                         
                         if matcher_name:
-                            self.add_log(f"  ↳ Matcher: {matcher_name}", 'info')
+                            self.add_log(f"  -> Matcher: {matcher_name}", 'info')
                         if matched_at != self.target:
-                            self.add_log(f"  ↳ Found at: {matched_at}", 'info')
+                            self.add_log(f"  -> Found at: {matched_at}", 'info')
                         
                         # Build detailed description
                         full_description = description
@@ -247,21 +261,21 @@ class RedShieldScanner:
             
             # Summary logging
             if vulns_found == 0:
-                self.add_log("✓ No vulnerabilities detected - target appears secure", 'success')
+                self.add_log("[OK] No vulnerabilities detected - target appears secure", 'success')
             else:
                 self.add_log("=" * 50, 'info')
                 self.add_log(f"Nuclei scan completed - {vulns_found} finding(s)", 'success')
                 for sev in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']:
                     count = severity_counts.get(sev, 0)
                     if count > 0:
-                        self.add_log(f"  • {sev}: {count}", 'info')
+                        self.add_log(f"  - {sev}: {count}", 'info')
                 self.add_log("=" * 50, 'info')
             
             self.results['scan_details']['nuclei_completed'] = True
             self.update_progress(80, "Vulnerability scan completed")
             
         except subprocess.TimeoutExpired:
-            self.add_log("⚠ Nuclei scan timed out after 15 minutes", 'error')
+            self.add_log("[!]  Nuclei scan timed out after 15 minutes", 'error')
             self.add_log("Tip: For large targets, consider running scans in batches", 'warning')
         except Exception as e:
             self.add_log(f"Nuclei scan error: {str(e)}", 'error')

@@ -1,12 +1,7 @@
 #!/bin/bash
 
 # --- 1. CONFIGURATION (EDIT THESE WITH YOUR VALUES) ---
-GH_USER="redshieldcyber"
-GH_TOKEN="ghp***********"  # Replace with your actual token
-REPO_NAME="securesme"
-DOMAIN="redshieldcyber.io"
-CF_API_TOKEN="BRp**********"  # Replace with your actual Cloudflare token
-GIT_BRANCH="master"
+source /home/ubuntu/.env.secrets # Load sensitive variables from a separate file
 
 echo "🚀 Starting RedShield Production Deployment..."
 echo "📌 Branch: $GIT_BRANCH"
@@ -165,9 +160,16 @@ sudo chmod -R 755 ./data
 # --- 7. ENV CONFIG ---
 echo "⚙️  Creating environment configuration..."
 cat <<EOF > .env
-ADMIN_USER=admin
-ADMIN_PASS=Jbn_1234
-REDIS_URL=redis://broker:6379/0
+# Application Configuration
+ADMIN_USER=$ADMIN_USER
+ADMIN_PASS=$ADMIN_PASS
+SECRET_KEY=$SECRET_KEY
+
+# Redis Configuration
+REDIS_URL=redis://:$REDIS_PASSWORD@broker:6379/0
+REDIS_PASSWORD=$REDIS_PASSWORD
+
+# Scanner Paths
 NMAP_PATH=/usr/bin/nmap
 NUCLEI_PATH=/usr/local/bin/nuclei
 EOF

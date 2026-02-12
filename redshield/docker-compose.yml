@@ -2,6 +2,8 @@ services:
   broker:
     image: redis:7-alpine
     restart: always
+   # SECURITY: Require password for Redis
+    command: redis-server --requirepass ${REDIS_PASSWORD}
     networks:
       - secure_net
 
@@ -13,7 +15,8 @@ services:
     env_file:
       - .env
     environment:
-      - REDIS_URL=redis://broker:6379/0
+      # SECURITY: Use authenticated Redis URL
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@broker:6379/0
       - NMAP_PATH=/usr/bin/nmap
       - NUCLEI_PATH=/usr/local/bin/nuclei
     ports:
@@ -24,20 +27,31 @@ services:
       - broker
     networks:
       - secure_net
+    # Resource limits — these apply to both docker-compose and Swarm
+    mem_limit: 2g
+    cpus: '2'
 
   worker:
     build: .
     restart: always
-    command: celery -A tasks worker --loglevel=info
+    command: celery -A tasks worker --loglevel=info --concurrency=2 --max-tasks-per-child=10
+    env_file:
+      - .env
     environment:
-      - REDIS_URL=redis://broker:6379/0
+      # SECURITY: Use authenticated Redis URL
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@broker:6379/0
     volumes:
-          - ./data:/app/data
+      - ./data:/app/data
     depends_on:
       - broker
     networks:
       - secure_net
+    # Resource limits — apply to both docker-compose and Swarm
+    mem_limit: 2g
+    cpus: '2'
 
 networks:
   secure_net:
     driver: bridge
+    # SECURITY: Isolate network
+    internal: false  # Set to true if you want complete isolation from external network
