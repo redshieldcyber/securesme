@@ -184,6 +184,83 @@ def logout():
     return redirect(url_for('index'))
 
 
+@app.route('/register', methods=['GET', 'POST'])
+@limiter.limit("5 per hour")
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+
+    errors = {}
+    form   = {}
+
+    if request.method == 'POST':
+        form = {
+            'full_name': request.form.get('full_name', '').strip(),
+            'company':   request.form.get('company', '').strip(),
+            'email':     request.form.get('email', '').strip().lower(),
+            'password':  request.form.get('password', ''),
+            'confirm':   request.form.get('confirm', ''),
+        }
+
+        # ── Validate ────────────────────────────────────────────────────────
+        if not form['full_name'] or len(form['full_name']) < 2:
+            errors['full_name'] = 'Full name is required.'
+        if not form['company'] or len(form['company']) < 2:
+            errors['company'] = 'Company name is required.'
+        if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', form['email']):
+            errors['email'] = 'Enter a valid email address.'
+        if len(form['password']) < 8:
+            errors['password'] = 'Password must be at least 8 characters.'
+        elif form['password'] != form['confirm']:
+            errors['confirm'] = 'Passwords do not match.'
+
+        if not errors:
+            try:
+                conn = get_db()
+
+                # Check email not already taken
+                existing = conn.execute(
+                    "SELECT id FROM users WHERE email = ?", (form['email'],)
+                ).fetchone()
+
+                if existing:
+                    errors['email'] = 'An account with this email already exists.'
+                    conn.close()
+                else:
+                    now = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+
+                    # Create org + user in one transaction
+                    cur = conn.cursor()
+                    cur.execute(
+                        "INSERT INTO organizations (name, created_at) VALUES (?, ?)",
+                        (form['company'], now)
+                    )
+                    org_id = cur.lastrowid
+
+                    from werkzeug.security import generate_password_hash
+                    pw_hash = generate_password_hash(form['password'])
+                    cur.execute(
+                        """INSERT INTO users
+                           (org_id, email, password_hash, is_admin, created_at)
+                           VALUES (?, ?, ?, 1, ?)""",
+                        (org_id, form['email'], pw_hash, now)
+                    )
+                    user_id = cur.lastrowid
+                    conn.commit()
+                    conn.close()
+
+                    # Log in immediately
+                    user = load_user(user_id)
+                    login_user(user, remember=True)
+                    return redirect(url_for('dashboard'))
+
+            except Exception as e:
+                print(f'[ERROR] register: {e}')
+                errors['general'] = 'Registration failed — please try again.'
+
+    return render_template('register.html', errors=errors, form=form)
+
+
 # ============================================================================
 # PUBLIC ROUTES
 # ============================================================================

@@ -20,9 +20,14 @@
                     </div>
                     <span class="text-xl font-bold text-white">RedShield<span class="text-red-600">Cyber</span></span>
                 </div>
-                <a href="/login" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200 shadow-lg shadow-red-600/20 inline-block">
-                    Get Started
-                </a>
+                <div class="flex items-center gap-3">
+                    <a href="/login" class="text-gray-400 hover:text-white text-sm font-medium transition-colors">
+                        Sign In
+                    </a>
+                    <a href="/register" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200 shadow-lg shadow-red-600/20 inline-block">
+                        Get Started
+                    </a>
+                </div>
             </div>
         </div>
     </nav>
@@ -49,10 +54,10 @@
                             type="text"
                             placeholder="Enter your domain (e.g., example.com)"
                             class="flex-1 px-6 py-4 bg-zinc-900 border border-zinc-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 transition-all cursor-pointer"
-                            onclick="window.location.href='/login'"
+                            onclick="window.location.href='/register'"
                             readonly
                         >
-                        <a href="/login"
+                        <a href="/register"
                            class="bg-red-600 hover:bg-red-700 text-white px-8 py-4 rounded-lg font-bold transition-all duration-200 shadow-lg shadow-red-600/30 whitespace-nowrap text-center">
                             Start Scan →
                         </a>
@@ -183,9 +188,9 @@
                             <span>48-hour delivery</span>
                         </li>
                     </ul>
-                    <button class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-3 rounded-lg font-semibold transition-all">
+                    <a href="/register" class="block w-full bg-zinc-700 hover:bg-zinc-600 text-white py-3 rounded-lg font-semibold transition-all text-center">
                         Get Started
-                    </button>
+                    </a>
                 </div>
 
                 <div class="bg-zinc-800 border-2 border-red-600 rounded-xl p-8 relative transform md:scale-105 shadow-2xl shadow-red-600/20">
@@ -220,9 +225,9 @@
                             <span>24-hour delivery</span>
                         </li>
                     </ul>
-                    <button class="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-semibold transition-all shadow-lg shadow-red-600/30">
+                    <a href="/register" class="block w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-semibold transition-all shadow-lg shadow-red-600/30 text-center">
                         Get Started
-                    </button>
+                    </a>
                 </div>
 
                 <div class="bg-zinc-800 border border-zinc-700 rounded-xl p-8">
