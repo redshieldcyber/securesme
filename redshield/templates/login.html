@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RedShield Cyber — Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+    * { font-family: 'IBM Plex Sans', sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+
+    body {
+      background: #09090b;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(220,38,38,0.12), transparent);
+    }
+
+    .grid-bg {
+      background-image:
+        linear-gradient(rgba(220,38,38,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(220,38,38,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    .login-card {
+      background: rgba(24,24,27,0.95);
+      border: 1px solid rgba(220,38,38,0.2);
+      backdrop-filter: blur(20px);
+    }
+
+    input:-webkit-autofill,
+    input:-webkit-autofill:focus {
+      -webkit-box-shadow: 0 0 0 1000px #18181b inset;
+      -webkit-text-fill-color: white;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.4s ease both; }
+    .fade-up-1 { animation-delay: 0.05s; }
+    .fade-up-2 { animation-delay: 0.1s;  }
+    .fade-up-3 { animation-delay: 0.15s; }
+    .fade-up-4 { animation-delay: 0.2s;  }
+  </style>
+</head>
+<body class="grid-bg min-h-screen flex items-center justify-center px-4">
+
+  <div class="w-full max-w-md fade-up">
+
+    <!-- Logo -->
+    <div class="text-center mb-8 fade-up fade-up-1">
+      <a href="/" class="inline-flex items-center gap-3">
+        <div class="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center shadow-lg shadow-red-600/30">
+          <span class="text-white font-bold text-lg">RS</span>
+        </div>
+        <span class="text-xl font-bold text-white">
+          RedShield<span class="text-red-500">Cyber</span>
+        </span>
+      </a>
+      <p class="mt-3 text-zinc-500 text-sm mono">Secure Client Portal</p>
+    </div>
+
+    <!-- Card -->
+    <div class="login-card rounded-2xl p-8 shadow-2xl shadow-black/50 fade-up fade-up-2">
+
+      <h1 class="text-2xl font-bold text-white mb-1">Sign in</h1>
+      <p class="text-zinc-500 text-sm mb-8">Access your security dashboard</p>
+
+      {% if error %}
+      <div class="mb-6 flex items-start gap-3 p-4 bg-red-600/10 border border-red-600/30 rounded-lg">
+        <svg class="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <p class="text-red-400 text-sm">{{ error }}</p>
+      </div>
+      {% endif %}
+
+      <form method="POST" action="/login" class="space-y-5">
+
+        <div class="fade-up fade-up-3">
+          <label class="block text-sm font-medium text-zinc-400 mb-2">Email address</label>
+          <input
+            type="email"
+            name="email"
+            required
+            autocomplete="email"
+            placeholder="you@company.com"
+            class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white
+                   placeholder-zinc-600 focus:outline-none focus:border-red-500
+                   focus:ring-1 focus:ring-red-500/40 transition-all mono text-sm"
+          >
+        </div>
+
+        <div class="fade-up fade-up-3">
+          <label class="block text-sm font-medium text-zinc-400 mb-2">Password</label>
+          <input
+            type="password"
+            name="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 rounded-lg text-white
+                   placeholder-zinc-600 focus:outline-none focus:border-red-500
+                   focus:ring-1 focus:ring-red-500/40 transition-all text-sm"
+          >
+        </div>
+
+        <div class="fade-up fade-up-4 pt-1">
+          <button
+            type="submit"
+            class="w-full bg-red-600 hover:bg-red-500 active:bg-red-700 text-white
+                   py-3 rounded-lg font-semibold transition-all duration-150
+                   shadow-lg shadow-red-600/20 flex items-center justify-center gap-2"
+          >
+            Sign in
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                    d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+            </svg>
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- Footer -->
+    <p class="text-center text-zinc-600 text-xs mt-6 fade-up fade-up-4">
+      © 2026 RedShield Cyber · All communications encrypted
+    </p>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RedShield Cyber — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+    * { font-family: 'IBM Plex Sans', sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+
+    body { background: #09090b; }
+
+    .scan-logs {
+      height: 200px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #dc2626 #18181b;
+    }
+    .scan-logs::-webkit-scrollbar { width: 4px; }
+    .scan-logs::-webkit-scrollbar-track { background: #18181b; }
+    .scan-logs::-webkit-scrollbar-thumb { background: #dc2626; border-radius: 2px; }
+
+    .risk-badge-CRITICAL { background: rgba(220,38,38,0.15); color: #f87171; border-color: rgba(220,38,38,0.3); }
+    .risk-badge-HIGH     { background: rgba(234,88,12,0.15);  color: #fb923c; border-color: rgba(234,88,12,0.3); }
+    .risk-badge-MEDIUM   { background: rgba(234,179,8,0.15);  color: #facc15; border-color: rgba(234,179,8,0.3); }
+    .risk-badge-LOW      { background: rgba(22,163,74,0.15);  color: #4ade80; border-color: rgba(22,163,74,0.3); }
+    .risk-badge-PENDING  { background: rgba(113,113,122,0.15);color: #a1a1aa; border-color: rgba(113,113,122,0.3);}
+
+    @keyframes pulse-border {
+      0%,100% { border-color: rgba(220,38,38,0.3); }
+      50%      { border-color: rgba(220,38,38,0.8); }
+    }
+    .scanning { animation: pulse-border 1.5s ease-in-out infinite; }
+
+    @keyframes slideDown {
+      from { opacity:0; transform: translateY(-8px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    .slide-down { animation: slideDown 0.25s ease both; }
+  </style>
+</head>
+<body class="min-h-screen text-gray-100">
+
+<!-- ============================================================ NAV -->
+<nav class="sticky top-0 z-50 bg-zinc-900/95 backdrop-blur border-b border-zinc-800">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 bg-red-600 rounded-lg flex items-center justify-center shadow shadow-red-600/30">
+        <span class="text-white font-bold text-sm">RS</span>
+      </div>
+      <div>
+        <span class="font-bold text-white">RedShield<span class="text-red-500">Cyber</span></span>
+        <span class="hidden sm:inline text-zinc-600 mx-2">·</span>
+        <span class="hidden sm:inline text-zinc-400 text-sm">{{ user.org_name }}</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-4">
+      <span class="hidden md:block text-zinc-500 text-sm mono">{{ user.email }}</span>
+      <a href="/logout"
+         class="flex items-center gap-1.5 text-zinc-400 hover:text-white text-sm
+                transition-colors px-3 py-1.5 rounded-lg hover:bg-zinc-800">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+        </svg>
+        Logout
+      </a>
+    </div>
+  </div>
+</nav>
+
+<!-- ============================================================ BODY -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+  <!-- ── Scan progress panel (hidden until scan starts) ──────────────── -->
+  <div id="scanPanel" class="hidden slide-down bg-zinc-900 border border-zinc-700 rounded-xl overflow-hidden">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-zinc-800">
+      <div class="flex items-center gap-3">
+        <span id="scanPanelDot" class="w-2.5 h-2.5 rounded-full bg-zinc-600"></span>
+        <h2 class="font-semibold text-white">Scan Progress</h2>
+        <span id="scanPanelTarget" class="text-zinc-500 text-sm mono"></span>
+      </div>
+      <div class="flex items-center gap-2 text-sm">
+        <span id="scanPanelPct" class="text-white font-semibold mono">0%</span>
+        <span id="scanPanelStatus" class="text-zinc-400"></span>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="px-6 pt-4">
+      <div class="w-full bg-zinc-800 rounded-full h-1.5">
+        <div id="scanProgressBar"
+             class="bg-red-600 h-1.5 rounded-full transition-all duration-500 ease-out"
+             style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Terminal logs -->
+    <div class="px-6 py-4">
+      <div id="scanLogs"
+           class="scan-logs bg-black rounded-lg border border-zinc-800 p-4 mono text-xs text-green-400">
+        <div class="text-zinc-600">> Waiting for scan to start…</div>
+      </div>
+    </div>
+
+    <!-- Download area (hidden until done) -->
+    <div id="downloadArea" class="hidden px-6 pb-5">
+      <a id="downloadBtn" href="#" download
+         class="inline-flex items-center gap-2 bg-white text-zinc-900 font-semibold
+                px-5 py-2.5 rounded-lg hover:bg-zinc-100 transition-colors text-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        Download PDF Report
+      </a>
+    </div>
+  </div>
+
+  <!-- ── Targets ──────────────────────────────────────────────────────── -->
+  <section>
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold text-white flex items-center gap-2">
+        <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
+        </svg>
+        Targets
+        <span class="text-zinc-600 font-normal text-sm">({{ targets|length }})</span>
+      </h2>
+      <button onclick="document.getElementById('addTargetForm').classList.toggle('hidden')"
+              class="flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white
+                     px-4 py-2 rounded-lg text-sm font-semibold transition-colors
+                     shadow shadow-red-600/20">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+        </svg>
+        Add Target
+      </button>
+    </div>
+
+    <!-- Add target form -->
+    <div id="addTargetForm"
+         class="hidden mb-4 slide-down bg-zinc-900 border border-red-600/30
+                rounded-xl p-5">
+      {% if request.args.get('error') %}
+      <div class="mb-4 p-3 bg-red-600/10 border border-red-600/30 rounded-lg">
+        <p class="text-red-400 text-sm">{{ request.args.get('error') }}</p>
+      </div>
+      {% endif %}
+      <form method="POST" action="/targets/add" class="flex gap-3 items-end">
+        <div class="flex-1">
+          <label class="block text-xs font-medium text-zinc-400 mb-1.5 mono uppercase tracking-wider">
+            Domain
+          </label>
+          <input
+            type="text"
+            name="domain"
+            required
+            placeholder="example.com"
+            class="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-lg
+                   text-white placeholder-zinc-600 mono text-sm
+                   focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500/30
+                   transition-all"
+          >
+        </div>
+        <div class="flex gap-2">
+          <button type="submit"
+                  class="bg-red-600 hover:bg-red-500 text-white px-5 py-3 rounded-lg
+                         font-semibold text-sm transition-colors whitespace-nowrap">
+            Add
+          </button>
+          <button type="button"
+                  onclick="document.getElementById('addTargetForm').classList.add('hidden')"
+                  class="bg-zinc-800 hover:bg-zinc-700 text-zinc-400 px-4 py-3
+                         rounded-lg text-sm transition-colors">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Targets table -->
+    <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+      {% if targets %}
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="text-xs uppercase tracking-wider text-zinc-500 bg-zinc-950/50">
+            <th class="px-5 py-3 font-medium">Domain</th>
+            <th class="px-5 py-3 font-medium hidden sm:table-cell">Added</th>
+            <th class="px-5 py-3 font-medium hidden md:table-cell">Last Scanned</th>
+            <th class="px-5 py-3 font-medium">Risk</th>
+            <th class="px-5 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in targets %}
+          <tr class="border-t border-zinc-800 hover:bg-zinc-800/40 transition-colors group">
+            <td class="px-5 py-4">
+              <span class="font-semibold mono text-sm text-white">{{ t.domain }}</span>
+            </td>
+            <td class="px-5 py-4 text-zinc-400 text-sm hidden sm:table-cell">
+              {{ t.added_at[:10] }}
+            </td>
+            <td class="px-5 py-4 text-zinc-400 text-sm hidden md:table-cell mono">
+              {% if t.last_scanned %}
+                {{ t.last_scanned[:16] }}
+              {% else %}
+                <span class="text-zinc-600">Never</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-4">
+              {% set risk = t.last_risk or 'PENDING' %}
+              <span class="risk-badge-{{ risk }} px-2.5 py-0.5 rounded-full text-xs font-semibold border mono">
+                {{ risk }}
+              </span>
+            </td>
+            <td class="px-5 py-4">
+              <div class="flex items-center justify-end gap-2">
+                <button
+                  onclick="startScan('{{ t.domain }}', {{ t.id }})"
+                  id="scanBtn-{{ t.id }}"
+                  class="bg-zinc-800 hover:bg-red-600 text-zinc-300 hover:text-white
+                         px-3 py-1.5 rounded-lg text-xs font-semibold transition-all
+                         flex items-center gap-1.5 border border-zinc-700 hover:border-red-600">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                  </svg>
+                  Scan
+                </button>
+                <form method="POST" action="/targets/delete/{{ t.id }}"
+                      onsubmit="return confirm('Remove {{ t.domain }}?')">
+                  <button type="submit"
+                          class="text-zinc-600 hover:text-red-500 p-1.5 rounded-lg
+                                 transition-colors hover:bg-zinc-800">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="text-center py-16">
+        <svg class="w-12 h-12 text-zinc-700 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+        </svg>
+        <p class="text-zinc-400 font-medium mb-1">No targets yet</p>
+        <p class="text-zinc-600 text-sm">Add your first domain to start scanning</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- ── Scan History ──────────────────────────────────────────────────── -->
+  <section>
+    <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+      <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+      </svg>
+      Scan History
+      <span class="text-zinc-600 font-normal text-sm">({{ scans|length }})</span>
+    </h2>
+
+    <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+      {% if scans %}
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="text-xs uppercase tracking-wider text-zinc-500 bg-zinc-950/50">
+            <th class="px-5 py-3 font-medium">Target</th>
+            <th class="px-5 py-3 font-medium hidden sm:table-cell">Date</th>
+            <th class="px-5 py-3 font-medium">Risk</th>
+            <th class="px-5 py-3 font-medium hidden md:table-cell text-center">Findings</th>
+            <th class="px-5 py-3 font-medium text-right">Report</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in scans %}
+          <tr class="border-t border-zinc-800 hover:bg-zinc-800/40 transition-colors">
+            <td class="px-5 py-4">
+              <span class="font-semibold mono text-sm text-white">{{ s.target }}</span>
+            </td>
+            <td class="px-5 py-4 text-zinc-400 text-sm hidden sm:table-cell mono">
+              {{ s.date[:16] if s.date else '—' }}
+            </td>
+            <td class="px-5 py-4">
+              {% if s.risk_level %}
+              <span class="risk-badge-{{ s.risk_level }} px-2.5 py-0.5 rounded-full text-xs font-semibold border mono">
+                {{ s.risk_level }}
+              </span>
+              {% else %}
+              <span class="text-zinc-600 text-sm">—</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-4 text-center hidden md:table-cell">
+              <span class="text-white font-semibold mono text-sm">{{ s.findings_count or 0 }}</span>
+            </td>
+            <td class="px-5 py-4 text-right">
+              {% if s.pdf_filename %}
+              <a href="/download/{{ s.pdf_filename }}"
+                 download
+                 class="inline-flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700
+                        text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg
+                        text-xs font-semibold transition-all border border-zinc-700">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                PDF
+              </a>
+              {% else %}
+              <span class="text-zinc-600 text-xs italic">Processing…</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="text-center py-16">
+        <svg class="w-12 h-12 text-zinc-700 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+        </svg>
+        <p class="text-zinc-400 font-medium mb-1">No scans yet</p>
+        <p class="text-zinc-600 text-sm">Scan a target to see results here</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================================================ SCRIPT -->
+<script>
+  // Active task tracker
+  let _activePollInterval = null;
+
+  function startScan(domain, targetId) {
+    const btn = document.getElementById('scanBtn-' + targetId);
+
+    // Disable button, show panel
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">Scanning…</span>`;
+      btn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+
+    const panel = document.getElementById('scanPanel');
+    const dot   = document.getElementById('scanPanelDot');
+    panel.classList.remove('hidden');
+    dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse';
+    document.getElementById('scanPanelTarget').textContent = domain;
+    document.getElementById('downloadArea').classList.add('hidden');
+    document.getElementById('scanLogs').innerHTML =
+      '<div class="text-zinc-600">> Initialising…</div>';
+
+    // Smooth scroll to panel
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    fetch('/run-scan', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ target_url: domain, target_id: targetId })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.task_id) {
+        pollStatus(data.task_id, domain, targetId);
+      } else {
+        scanError(data.error || 'Failed to start', btn);
+      }
+    })
+    .catch(err => scanError(err.message, btn));
+  }
+
+
+  function pollStatus(taskId, domain, targetId) {
+    if (_activePollInterval) clearInterval(_activePollInterval);
+
+    _activePollInterval = setInterval(async () => {
+      try {
+        const res  = await fetch('/status/' + taskId);
+        const data = await res.json();
+
+        // Update progress bar
+        const pct = data.progress || 0;
+        document.getElementById('scanProgressBar').style.width = pct + '%';
+        document.getElementById('scanPanelPct').textContent    = pct + '%';
+        document.getElementById('scanPanelStatus').textContent = data.status_message || '';
+
+        // Update logs
+        if (data.logs && data.logs.length) {
+          const logsEl = document.getElementById('scanLogs');
+          logsEl.innerHTML = data.logs.map(l => {
+            const cls = l.level === 'error'   ? 'text-red-400'
+                      : l.level === 'warning' ? 'text-yellow-400'
+                      : l.level === 'success' ? 'text-emerald-400'
+                      : 'text-green-400';
+            return `<div class="mb-0.5">
+                      <span class="text-zinc-600">[${l.time||''}]</span>
+                      <span class="${cls}">${escHtml(l.message)}</span>
+                    </div>`;
+          }).join('');
+          logsEl.scrollTop = logsEl.scrollHeight;
+        }
+
+        if (data.state === 'SUCCESS') {
+          clearInterval(_activePollInterval);
+          scanComplete(data, domain, targetId);
+        } else if (data.state === 'FAILURE') {
+          clearInterval(_activePollInterval);
+          scanError(data.error || 'Scan failed');
+        }
+      } catch (e) {
+        console.error('Poll error:', e);
+      }
+    }, 2000);
+  }
+
+
+  function scanComplete(data, domain, targetId) {
+    const dot = document.getElementById('scanPanelDot');
+    dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+    document.getElementById('scanPanelStatus').textContent = '✓ Complete';
+
+    if (data.pdf_filename) {
+      const area = document.getElementById('downloadArea');
+      const btn  = document.getElementById('downloadBtn');
+      btn.href   = '/download/' + data.pdf_filename;
+      area.classList.remove('hidden');
+    }
+
+    // Reload page after 3s to refresh target risk + history table
+    setTimeout(() => location.reload(), 3000);
+  }
+
+
+  function scanError(msg, btn) {
+    const dot = document.getElementById('scanPanelDot');
+    dot.className = 'w-2.5 h-2.5 rounded-full bg-red-600';
+    document.getElementById('scanPanelStatus').textContent = '✖ Error';
+    const logsEl = document.getElementById('scanLogs');
+    logsEl.innerHTML += `<div class="text-red-500 mt-1">Error: ${escHtml(msg)}</div>`;
+
+    if (btn) {
+      btn.disabled  = false;
+      btn.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg> Scan`;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+  }
+
+
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Auto-open add-target form if error param present
+  if (new URLSearchParams(location.search).get('error')) {
+    document.getElementById('addTargetForm').classList.remove('hidden');
+  }
+</script>
+
+</body>
+</html>

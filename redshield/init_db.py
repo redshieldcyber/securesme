@@ -1,57 +1,153 @@
-import sqlite3
+"""
+RedShield Cyber - Database Initialisation
+Run once on first deploy, safe to re-run (CREATE TABLE IF NOT EXISTS).
+Creates tables and seeds the first admin user from env vars.
+"""
+
 import os
+import sys
+import sqlite3
+from datetime import datetime
+from werkzeug.security import generate_password_hash
 
-DB_PATH = '/app/data/redshield.db'
+DB_PATH  = '/app/data/redshield.db'
+DATA_DIR = '/app/data'
 
-os.makedirs('/app/data', exist_ok=True)
+os.makedirs(DATA_DIR, exist_ok=True)
+
+
+# ============================================================================
+# SCHEMA
+# ============================================================================
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS organizations (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL,
+    created_at TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id        INTEGER NOT NULL,
+    email         TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    is_admin      INTEGER DEFAULT 1,
+    created_at    TEXT    NOT NULL,
+    FOREIGN KEY (org_id) REFERENCES organizations(id)
+);
+
+CREATE TABLE IF NOT EXISTS targets (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id       INTEGER NOT NULL,
+    domain       TEXT    NOT NULL,
+    added_at     TEXT    NOT NULL,
+    last_scanned TEXT,
+    last_risk    TEXT,
+    status       TEXT    DEFAULT 'pending',
+    UNIQUE(org_id, domain),
+    FOREIGN KEY (org_id) REFERENCES organizations(id)
+);
+
+CREATE TABLE IF NOT EXISTS scans (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id         INTEGER,
+    target_id      INTEGER,
+    session_id     TEXT,
+    target         TEXT    NOT NULL,
+    date           TEXT    NOT NULL,
+    risk_level     TEXT,
+    risk_score     INTEGER DEFAULT 0,
+    findings_count INTEGER DEFAULT 0,
+    results_json   TEXT,
+    pdf_filename   TEXT,
+    FOREIGN KEY (org_id)    REFERENCES organizations(id),
+    FOREIGN KEY (target_id) REFERENCES targets(id)
+);
+
+CREATE TABLE IF NOT EXISTS contacts (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name        TEXT NOT NULL,
+    company          TEXT NOT NULL,
+    email            TEXT NOT NULL,
+    phone            TEXT,
+    service_interest TEXT,
+    message          TEXT NOT NULL,
+    submitted_at     TEXT NOT NULL,
+    status           TEXT DEFAULT 'new'
+);
+"""
+
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    
-    # Create table with ALL required columns
-    c.execute('''CREATE TABLE IF NOT EXISTS scans
-                (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 session_id TEXT,
-                 target TEXT NOT NULL,
-                 date TEXT NOT NULL,
-                 risk_level TEXT,
-                 risk_score INTEGER DEFAULT 0,
-                 findings_count INTEGER DEFAULT 0,
-                 results_json TEXT,
-                 pdf_filename TEXT)''')
-    
-    # Contacts table
-    c.execute('''CREATE TABLE IF NOT EXISTS contacts
-                (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 full_name TEXT NOT NULL,
-                 company TEXT NOT NULL,
-                 email TEXT NOT NULL,
-                 phone TEXT,
-                 service_interest TEXT,
-                 message TEXT NOT NULL,
-                 submitted_at TEXT NOT NULL,
-                 status TEXT DEFAULT 'new')''')
-    
-    # Check if pdf_filename column exists (for existing databases)
-    c.execute("PRAGMA table_info(scans)")
-    columns = [col[1] for col in c.fetchall()]
-    
-    if 'pdf_filename' not in columns:
-        print("⚠️  Adding missing pdf_filename column...")
-        c.execute("ALTER TABLE scans ADD COLUMN pdf_filename TEXT")
-    
-    if 'results_json' not in columns:
-        print("⚠️  Adding missing results_json column...")
-        c.execute("ALTER TABLE scans ADD COLUMN results_json TEXT")
-    
-    if 'session_id' not in columns:
-        c.execute("ALTER TABLE scans ADD COLUMN session_id TEXT")
+    conn.executescript(SCHEMA)
+    conn.commit()
+
+    # ── Migrate legacy scans table if it's missing new columns ──
+    cur = conn.cursor()
+    cur.execute("PRAGMA table_info(scans)")
+    existing_cols = {row[1] for row in cur.fetchall()}
+    for col, definition in [
+        ('org_id',    'INTEGER'),
+        ('target_id', 'INTEGER'),
+    ]:
+        if col not in existing_cols:
+            print(f"⚠️  Adding missing column scans.{col} …")
+            conn.execute(f"ALTER TABLE scans ADD COLUMN {col} {definition}")
+    conn.commit()
+    conn.close()
+    print(f"✅ Schema ready at {DB_PATH}")
+
+
+def seed_admin():
+    """
+    Creates the first org + admin user if no users exist.
+    Reads credentials from env vars:
+        ADMIN_EMAIL    (required)
+        ADMIN_PASSWORD (required)
+        ORG_NAME       (optional, default: 'RedShield Cyber')
+    """
+    admin_email    = os.getenv('ADMIN_EMAIL', '').strip()
+    admin_password = os.getenv('ADMIN_PASSWORD', '').strip()
+    org_name       = os.getenv('ORG_NAME', 'RedShield Cyber').strip()
+
+    if not admin_email or not admin_password:
+        print("⚠️  ADMIN_EMAIL or ADMIN_PASSWORD not set — skipping admin seed.")
+        print("    Set both env vars and re-run init_db.py to create the first user.")
+        return
+
+    conn = sqlite3.connect(DB_PATH)
+    cur  = conn.cursor()
+
+    # Check if any user already exists
+    cur.execute("SELECT COUNT(*) FROM users")
+    if cur.fetchone()[0] > 0:
+        print("ℹ️  Users already exist — skipping seed.")
+        conn.close()
+        return
+
+    now = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+
+    # Create org
+    cur.execute(
+        "INSERT INTO organizations (name, created_at) VALUES (?, ?)",
+        (org_name, now)
+    )
+    org_id = cur.lastrowid
+
+    # Create admin user
+    pw_hash = generate_password_hash(admin_password)
+    cur.execute(
+        "INSERT INTO users (org_id, email, password_hash, is_admin, created_at) VALUES (?, ?, ?, 1, ?)",
+        (org_id, admin_email.lower(), pw_hash, now)
+    )
 
     conn.commit()
     conn.close()
-    print(f"✅ Database initialized at {DB_PATH}")
-    print(f"   Tables: scans, contacts")
+    print(f"✅ Admin created  →  {admin_email}  (org: {org_name})")
 
-if __name__ == "__main__":
+
+if __name__ == '__main__':
     init_db()
+    seed_admin()

@@ -1,13 +1,14 @@
 flask
 flask-cors
+flask-login
+flask-talisman
+flask-limiter
 celery
 redis
 gunicorn
 requests
 reportlab
-
-# Security libraries
-flask-limiter
 itsdangerous
 markupsafe
 email-validator
+werkzeug
