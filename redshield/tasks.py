@@ -1,6 +1,9 @@
 """
-RedShield Cyber - Celery Background Tasks
-Week 2 update: scan now linked to org_id and target_id
+RedShield Cyber — Celery Background Tasks
+Two scan pipelines:
+  free  → nmap (basic) + nuclei (4 categories)              → FreeReportGenerator
+  paid  → subfinder + httpx + SSL + nmap + nuclei (17 cats) → VulnerabilityReportGenerator
+  paid plans: starter | business | compliance
 """
 
 import os
@@ -8,8 +11,9 @@ import sqlite3
 import json
 from datetime import datetime
 from celery import Celery
-from scanner import RedShieldScanner
-from pdf_generator import VulnerabilityReportGenerator
+from scanner import RedShieldScanner, AssetDiscovery, SSLAnalyzer
+from pdf_generator import VulnerabilityReportGenerator          # pro
+from pdf_generator_free import FreeReportGenerator             # free
 
 REDIS_URL   = os.getenv('REDIS_URL', 'redis://redis:6379/0')
 DB_PATH     = '/app/data/redshield.db'
@@ -17,39 +21,126 @@ REPORTS_DIR = '/app/data/reports'
 
 celery = Celery('tasks', broker=REDIS_URL, backend=REDIS_URL)
 
+# Plans that unlock the full scan pipeline
+PAID_PLANS = {'starter', 'business', 'compliance'}
+
+# nuclei template categories per tier
+FREE_TEMPLATES = [
+    'cves',
+    'misconfiguration',
+    'exposures',
+    'default-logins',
+]
+PAID_TEMPLATES = [
+    'cves', 'misconfiguration', 'exposures', 'takeovers',
+    'default-logins', 'technologies', 'ssl', 'headers',
+    'files', 'network', 'cloud',
+    # OWASP Top 10
+    'sqli', 'xss', 'ssrf', 'lfi', 'rce', 'xxe', 'redirect',
+]
+
+
+def _save_assets(conn, assets, org_id, target_id, scan_id, domain, now):
+    """Upsert asset discovery results — keeps first_seen, updates last_seen."""
+    for a in assets:
+        conn.execute(
+            """INSERT INTO assets
+               (org_id, target_id, scan_id, domain, subdomain, ip,
+                status_code, tech_stack, title, first_seen, last_seen)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(target_id, subdomain)
+               DO UPDATE SET
+                   last_seen   = excluded.last_seen,
+                   ip          = excluded.ip,
+                   status_code = excluded.status_code,
+                   tech_stack  = excluded.tech_stack,
+                   title       = excluded.title,
+                   scan_id     = excluded.scan_id""",
+            (
+                org_id, target_id, scan_id, domain,
+                a.get('subdomain', ''),
+                a.get('ip'),
+                a.get('status_code'),
+                json.dumps(a.get('tech_stack', [])),
+                a.get('title'),
+                now, now,
+            )
+        )
+
 
 # ============================================================================
-# SCAN TASK
+# MAIN SCAN TASK
 # ============================================================================
 
 @celery.task(name='tasks.execute_security_scan', bind=True)
-def execute_security_scan(self, target, session_id=None, org_id=None, target_id=None):
+def execute_security_scan(self, target, session_id=None, org_id=None,
+                           target_id=None, plan='free'):
     """
-    Execute full security scan pipeline.
+    Plan-aware security scan pipeline.
 
-    Args:
-        target:    Domain to scan (already validated by app.py)
-        session_id: Legacy field — kept for backwards compat
-        org_id:    Organisation that owns this scan
-        target_id: Saved target row — updated with last_scanned on completion
+    free: nmap + nuclei (basic templates) → FreeReportGenerator
+    paid: subfinder + httpx + ssl + nmap + nuclei (full+OWASP) → VulnerabilityReportGenerator
+    paid = starter | business | compliance
     """
+    is_paid = plan in PAID_PLANS
+
     try:
-        self.update_state(
-            state='PROGRESS',
-            meta={'progress': 0, 'status': 'Starting scan…', 'logs': []}
+        self.update_state(state='PROGRESS', meta={
+            'progress': 0, 'status': 'Starting scan…', 'logs': []
+        })
+
+        def progress(pct, msg, logs):
+            self.update_state(state='PROGRESS', meta={
+                'progress': pct, 'status': msg, 'logs': logs
+            })
+
+        # ── Extract domain ────────────────────────────────────────────────────
+        from urllib.parse import urlparse
+        parsed = urlparse(target if '://' in target else f'http://{target}')
+        domain = parsed.hostname or target
+
+        now = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+
+        # ====================================================================
+        # PRO PHASE 1 — Asset Discovery (subfinder + httpx)
+        # ====================================================================
+        assets     = []
+        ssl_result = {}
+
+        if is_paid:
+            # -- Subfinder + httpx --
+            progress(3, 'Enumerating subdomains (subfinder)…', [])
+            try:
+                discovery = AssetDiscovery(domain)
+                disc_data = discovery.run()
+                assets    = disc_data.get('assets', [])
+                progress(20, f'Found {len(assets)} host(s) — probing live endpoints…',
+                         disc_data.get('logs', []))
+            except Exception as e:
+                print(f'[WARNING] Asset discovery failed: {e}')
+
+            # -- SSL/TLS analysis --
+            progress(25, 'Analysing SSL/TLS certificate…', [])
+            try:
+                ssl_result = SSLAnalyzer(domain).analyse()
+                progress(30, 'SSL analysis complete', [])
+            except Exception as e:
+                print(f'[WARNING] SSL analysis failed: {e}')
+
+        # ====================================================================
+        # PHASE 2 — nmap + nuclei (template set depends on plan)
+        # ====================================================================
+        start_pct = 32 if is_paid else 5
+        templates  = PAID_TEMPLATES if is_paid else FREE_TEMPLATES
+
+        scanner = RedShieldScanner(
+            target,
+            progress_callback=progress,
+            template_categories=templates,
+            progress_offset=start_pct,
         )
-
-        def progress_callback(progress, status, logs):
-            self.update_state(
-                state='PROGRESS',
-                meta={'progress': progress, 'status': status, 'logs': logs}
-            )
-
-        # ── Run scan ─────────────────────────────────────────────────────────
-        scanner = RedShieldScanner(target, progress_callback=progress_callback)
         results = scanner.run_full_scan()
 
-        # Guard: unreachable target returns an error dict
         if results.get('status') == 'failed' or 'error' in results:
             return {
                 'status': 'failed',
@@ -57,35 +148,57 @@ def execute_security_scan(self, target, session_id=None, org_id=None, target_id=
                 'logs':   results.get('logs', [])
             }
 
+        # Attach pro-only data to results
+        results['plan']    = plan
+        results['assets'] = assets
+        results['ssl_result'] = ssl_result
+
         # ── Risk level ────────────────────────────────────────────────────────
         score = results.get('risk_score', 0)
-        if score >= 75:
-            level = 'CRITICAL'
-        elif score >= 45:
-            level = 'HIGH'
-        elif score >= 15:
-            level = 'MEDIUM'
-        else:
-            level = 'LOW'
+        level = (
+            'CRITICAL' if score >= 75 else
+            'HIGH'     if score >= 45 else
+            'MEDIUM'   if score >= 15 else 'LOW'
+        )
 
-        # ── Generate PDF ──────────────────────────────────────────────────────
+        # ====================================================================
+        # PHASE 3 — Generate PDF
+        # ====================================================================
         pdf_filename = None
         try:
-            self.update_state(
-                state='PROGRESS',
-                meta={'progress': 90, 'status': 'Generating PDF…',
-                      'logs': results.get('logs', [])}
-            )
+            progress(90, 'Generating report…', results.get('logs', []))
             os.makedirs(REPORTS_DIR, exist_ok=True)
 
-            safe_target = ''.join(
-                c for c in target if c.isalnum() or c in ('-', '_', '.')
-            )[:50]
-            timestamp    = results['scan_date'].replace(' ', '_').replace(':', '-')
+            safe_target  = ''.join(c for c in target if c.isalnum() or c in ('-','_','.')  )[:50]
+            timestamp    = results['scan_date'].replace(' ','_').replace(':','-')
             pdf_filename = f"report_{safe_target}_{timestamp}.pdf"
             pdf_path     = os.path.join(REPORTS_DIR, pdf_filename)
 
-            gen = VulnerabilityReportGenerator(results, pdf_path)
+            if is_paid:
+                # Fetch assets from DB if available (may have been saved by a prior scan)
+                if target_id and org_id and not assets:
+                    try:
+                        _conn = sqlite3.connect(DB_PATH)
+                        _rows = _conn.execute(
+                            """SELECT subdomain, ip, status_code, tech_stack, title, last_seen
+                               FROM assets WHERE target_id=? AND org_id=?
+                               ORDER BY status_code, subdomain""",
+                            (target_id, org_id)
+                        ).fetchall()
+                        _conn.close()
+                        for r in _rows:
+                            d = dict(zip(['subdomain','ip','status_code','tech_stack','title','last_seen'], r))
+                            try: d['tech_stack'] = json.loads(d['tech_stack'] or '[]')
+                            except: d['tech_stack'] = []
+                            assets.append(d)
+                        results['assets'] = assets
+                    except Exception as ae:
+                        print(f'[WARNING] Could not load assets for PDF: {ae}')
+
+                gen = VulnerabilityReportGenerator(results, pdf_path)
+            else:
+                gen = FreeReportGenerator(results, pdf_path)
+
             if not (gen.generate() and os.path.exists(pdf_path)):
                 print('[WARNING] PDF generation failed')
                 pdf_filename = None
@@ -94,14 +207,12 @@ def execute_security_scan(self, target, session_id=None, org_id=None, target_id=
             print(f'[ERROR] PDF generation: {e}')
             pdf_filename = None
 
-        # ── Save to database ──────────────────────────────────────────────────
+        # ====================================================================
+        # PHASE 4 — Persist to database
+        # ====================================================================
         scan_id = None
         try:
-            self.update_state(
-                state='PROGRESS',
-                meta={'progress': 95, 'status': 'Saving results…',
-                      'logs': results.get('logs', [])}
-            )
+            progress(95, 'Saving results…', results.get('logs', []))
             os.makedirs('/app/data', exist_ok=True)
             conn = sqlite3.connect(DB_PATH)
             c    = conn.cursor()
@@ -122,33 +233,35 @@ def execute_security_scan(self, target, session_id=None, org_id=None, target_id=
             )
             scan_id = c.lastrowid
 
-            # Update the saved target's last_scanned + last_risk
+            # Save asset discovery results (paid only)
+            if is_paid and assets and target_id and org_id:
+                _save_assets(conn, assets, org_id, target_id, scan_id, domain, now)
+
             if target_id and org_id:
                 c.execute(
                     """UPDATE targets
-                       SET last_scanned = ?, last_risk = ?, status = 'scanned'
-                       WHERE id = ? AND org_id = ?""",
+                       SET last_scanned=?, last_risk=?, status='scanned'
+                       WHERE id=? AND org_id=?""",
                     (results['scan_date'], level, target_id, org_id)
                 )
 
             conn.commit()
             conn.close()
-            print(f'[SUCCESS] Scan saved (ID: {scan_id})')
+            print(f'[OK] Scan saved (ID:{scan_id}, plan:{plan})')
 
         except Exception as e:
             print(f'[ERROR] DB save: {e}')
 
-        # ── Final result ──────────────────────────────────────────────────────
         return {
             'status':       'completed',
             'results':      results,
             'pdf_filename': pdf_filename,
             'scan_id':      scan_id,
-            'logs':         results.get('logs', [])
+            'logs':         results.get('logs', []),
+            'plan':         plan,
         }
 
     except Exception as e:
         import traceback
         traceback.print_exc()
-        print(f'[ERROR] Task failed: {e}')
         return {'status': 'failed', 'error': str(e)}

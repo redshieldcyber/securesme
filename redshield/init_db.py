@@ -22,9 +22,15 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS organizations (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    name       TEXT    NOT NULL,
-    created_at TEXT    NOT NULL
+    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+    name                   TEXT    NOT NULL,
+    created_at             TEXT    NOT NULL,
+    plan                   TEXT    NOT NULL DEFAULT 'free',
+    plan_expires_at        TEXT,
+    stripe_customer_id     TEXT,
+    stripe_subscription_id TEXT,
+    paid_at                TEXT,
+    payment_ref            TEXT
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -65,6 +71,25 @@ CREATE TABLE IF NOT EXISTS scans (
     FOREIGN KEY (target_id) REFERENCES targets(id)
 );
 
+CREATE TABLE IF NOT EXISTS assets (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id       INTEGER NOT NULL,
+    target_id    INTEGER NOT NULL,
+    scan_id      INTEGER,
+    domain       TEXT    NOT NULL,
+    subdomain    TEXT    NOT NULL,
+    ip           TEXT,
+    status_code  INTEGER,
+    tech_stack   TEXT,
+    title        TEXT,
+    first_seen   TEXT    NOT NULL,
+    last_seen    TEXT    NOT NULL,
+    UNIQUE(target_id, subdomain),
+    FOREIGN KEY (org_id)    REFERENCES organizations(id),
+    FOREIGN KEY (target_id) REFERENCES targets(id),
+    FOREIGN KEY (scan_id)   REFERENCES scans(id)
+);
+
 CREATE TABLE IF NOT EXISTS contacts (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     full_name        TEXT NOT NULL,
@@ -95,9 +120,47 @@ def init_db():
         if col not in existing_cols:
             print(f"⚠️  Adding missing column scans.{col} …")
             conn.execute(f"ALTER TABLE scans ADD COLUMN {col} {definition}")
+
+    # -- Migrate organizations table: add plan columns if missing --
+    cur.execute("PRAGMA table_info(organizations)")
+    org_cols = {row[1] for row in cur.fetchall()}
+    for col, defn in [
+        ('plan',                   "TEXT NOT NULL DEFAULT 'free'"),
+        ('plan_expires_at',        'TEXT'),
+        ('stripe_customer_id',     'TEXT'),
+        ('stripe_subscription_id', 'TEXT'),
+        ('paid_at',                'TEXT'),
+        ('payment_ref',            'TEXT'),
+    ]:
+        if col not in org_cols:
+            print(f"[!] Adding column organizations.{col}")
+            conn.execute(f"ALTER TABLE organizations ADD COLUMN {col} {defn}")
+
+    # -- Create assets table on pre-existing databases --
+    cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='assets'")
+    if not cur.fetchone():
+        print("[!] Creating assets table ...")
+        conn.execute("""
+            CREATE TABLE assets (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                org_id       INTEGER NOT NULL,
+                target_id    INTEGER NOT NULL,
+                scan_id      INTEGER,
+                domain       TEXT    NOT NULL,
+                subdomain    TEXT    NOT NULL,
+                ip           TEXT,
+                status_code  INTEGER,
+                tech_stack   TEXT,
+                title        TEXT,
+                first_seen   TEXT    NOT NULL,
+                last_seen    TEXT    NOT NULL,
+                UNIQUE(target_id, subdomain)
+            )
+        """)
+
     conn.commit()
     conn.close()
-    print(f"✅ Schema ready at {DB_PATH}")
+    print(f'[OK] Schema ready at {DB_PATH}')
 
 
 def seed_admin():

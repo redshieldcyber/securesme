@@ -8,18 +8,35 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 FROM python:3.11-slim-bookworm
 WORKDIR /app
 
-# Pin nuclei version for reproducible builds — bump ARG intentionally when upgrading
+# Pin tool versions — bump ARGs intentionally when upgrading
 ARG NUCLEI_VERSION=3.3.2
+ARG SUBFINDER_VERSION=2.6.6
+ARG HTTPX_VERSION=1.6.10
 
 # Install runtime tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
     nmap curl ca-certificates unzip \
-    && curl -L "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_amd64.zip" \
-       -o nuclei.zip \
-    && unzip nuclei.zip nuclei \
-    && mv nuclei /usr/local/bin/ \
+    && \
+    # nuclei
+    curl -sL "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_amd64.zip" \
+       -o /tmp/nuclei.zip \
+    && unzip /tmp/nuclei.zip nuclei -d /usr/local/bin/ \
     && chmod +x /usr/local/bin/nuclei \
-    && rm nuclei.zip \
+    && rm /tmp/nuclei.zip \
+    && \
+    # subfinder
+    curl -sL "https://github.com/projectdiscovery/subfinder/releases/download/v${SUBFINDER_VERSION}/subfinder_${SUBFINDER_VERSION}_linux_amd64.zip" \
+       -o /tmp/subfinder.zip \
+    && unzip /tmp/subfinder.zip subfinder -d /usr/local/bin/ \
+    && chmod +x /usr/local/bin/subfinder \
+    && rm /tmp/subfinder.zip \
+    && \
+    # httpx
+    curl -sL "https://github.com/projectdiscovery/httpx/releases/download/v${HTTPX_VERSION}/httpx_${HTTPX_VERSION}_linux_amd64.zip" \
+       -o /tmp/httpx.zip \
+    && unzip /tmp/httpx.zip httpx -d /usr/local/bin/ \
+    && chmod +x /usr/local/bin/httpx \
+    && rm /tmp/httpx.zip \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy python packages and code

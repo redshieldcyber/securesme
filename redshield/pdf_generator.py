@@ -1,470 +1,860 @@
 #!/usr/bin/env python3
-from reportlab.lib.pagesizes import letter, A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from datetime import datetime
+"""
+RedShield Cyber — PDF Report Generator
+Sections:
+  Cover Page
+  1. Executive Summary   (risk score, metrics, severity breakdown)
+  2. Attack Surface      (subfinder + httpx: subdomains, IPs, status, tech)
+  3. Critical Findings   (CRITICAL + HIGH with per-finding remediation)
+  4. Top Fixes           (top 10 prioritised quick wins)
+  5. Appendix            (MEDIUM + LOW findings, methodology, logs, disclaimer)
+"""
+
 import os
+import json
+from datetime import datetime
+
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch, mm
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+    PageBreak, HRFlowable, KeepTogether
+)
+
+# ── Palette ────────────────────────────────────────────────────────────────────
+RED       = colors.HexColor('#dc2626')
+RED_DARK  = colors.HexColor('#991b1b')
+RED_LIGHT = colors.HexColor('#fef2f2')
+ZINC_900  = colors.HexColor('#18181b')
+ZINC_800  = colors.HexColor('#27272a')
+ZINC_700  = colors.HexColor('#3f3f46')
+ZINC_600  = colors.HexColor('#52525b')
+ZINC_200  = colors.HexColor('#e4e4e7')
+ZINC_100  = colors.HexColor('#f4f4f5')
+WHITE     = colors.white
+BLACK     = colors.black
+
+SEV_COLORS = {
+    'CRITICAL': colors.HexColor('#dc2626'),
+    'HIGH':     colors.HexColor('#ea580c'),
+    'MEDIUM':   colors.HexColor('#d97706'),
+    'LOW':      colors.HexColor('#16a34a'),
+    'INFO':     colors.HexColor('#0891b2'),
+}
+SEV_BG = {
+    'CRITICAL': colors.HexColor('#fef2f2'),
+    'HIGH':     colors.HexColor('#fff7ed'),
+    'MEDIUM':   colors.HexColor('#fffbeb'),
+    'LOW':      colors.HexColor('#f0fdf4'),
+    'INFO':     colors.HexColor('#f0f9ff'),
+}
+
+# ── Remediation lookup ─────────────────────────────────────────────────────────
+
+_REMEDIATION = {
+    'CVE': (
+        'Apply the vendor security patch immediately. Check the CVE entry at '
+        'nvd.nist.gov for the official advisory and patch link. '
+        'If a patch is unavailable, implement the vendor recommended workaround '
+        'and schedule patching as soon as one is released.'
+    ),
+    'Default Credentials': (
+        'Change the default username and password immediately. '
+        'Enforce a strong-password policy (min 16 chars, mixed case, numbers, symbols). '
+        'Enable multi-factor authentication on all administrative interfaces. '
+        'Audit all service accounts and rotate credentials.'
+    ),
+    'Misconfiguration': (
+        'Review the service configuration against the vendor hardening guide or '
+        'the relevant CIS Benchmark. Disable debug mode, directory listing, and '
+        'unnecessary features. Restrict administrative interfaces to trusted IP ranges.'
+    ),
+    'Information Exposure': (
+        'Remove or restrict access to the exposed resource. Add authentication '
+        'where appropriate. Strip version banners from HTTP headers using the '
+        'ServerTokens / server_tokens directive. Audit web-server configuration '
+        'for similar disclosures.'
+    ),
+    'Takeover Risk': (
+        'Immediately claim the orphaned service or remove the DNS CNAME/A record '
+        'pointing to it. Audit all DNS records for dangling pointers to decommissioned '
+        'services. Implement DNS monitoring to alert on unresolvable CNAME targets.'
+    ),
+    'SSL/TLS': (
+        'Disable TLS 1.0 and TLS 1.1 - enforce TLS 1.2 as minimum (TLS 1.3 preferred). '
+        'Use strong cipher suites: ECDHE-RSA-AES256-GCM-SHA384. '
+        'Disable RC4, 3DES, and export-grade ciphers. '
+        'Ensure the certificate chain is complete. Test at ssllabs.com/ssltest.'
+    ),
+    'Technology Detection': (
+        'Minimise version disclosure in HTTP response headers (Server, X-Powered-By). '
+        'Configure the web server to suppress banner information. '
+        'Not a direct vulnerability, but reduces attacker reconnaissance capability.'
+    ),
+    'Infrastructure': (
+        'Close the port at the firewall level if the service is not required externally. '
+        'If required, restrict access to known IP ranges using firewall rules or security groups. '
+        'Ensure the service is patched to the latest version and running with least-privilege credentials.'
+    ),
+    'Cloud': (
+        'Review IAM policies and apply the principle of least privilege. '
+        'Disable public access on storage buckets unless explicitly required. '
+        'Enable server-side encryption and audit logging (CloudTrail/Stackdriver). '
+        'Rotate any exposed access keys immediately.'
+    ),
+}
+
+_KEYWORD_REMEDIATION = {
+    'sql injection':     'Use parameterised queries / prepared statements. Never concatenate user input into SQL. Apply a WAF rule as a short-term control.',
+    'xss':               'Encode all output using context-appropriate escaping. Implement a strict Content-Security-Policy header.',
+    'open redirect':     'Validate all redirect destinations against an allowlist of trusted URLs. Reject external targets.',
+    'directory listing': 'Set Options -Indexes (Apache) or autoindex off (Nginx) to disable directory listing.',
+    'exposed .git':      'Remove the .git directory from the web root immediately. Rotate any secrets that may have been exposed.',
+    'exposed .env':      'Remove the .env file from the web root. Rotate all secrets immediately.',
+    'phpinfo':           'Remove or restrict access to phpinfo() pages - they expose full server configuration.',
+    'cors':              'Restrict Access-Control-Allow-Origin to known trusted domains. Never use wildcard for authenticated endpoints.',
+    'crlf':              'Sanitise all user-supplied input before including it in HTTP response headers.',
+    'ssrf':              'Validate and allowlist all server-side URL fetch destinations. Block access to internal metadata endpoints.',
+    'path traversal':    'Validate and normalise all file-path inputs. Verify resolved path is within the expected directory.',
+    'rce':               'Patch immediately - isolate the affected service, rotate all credentials, and review access logs for signs of compromise.',
+    'lfi':               'Disable allow_url_include (PHP). Validate all file-path parameters against a strict allowlist.',
+    'hsts':              'Add the header: Strict-Transport-Security: max-age=31536000; includeSubDomains; preload',
+    'csp':               'Implement Content-Security-Policy. Start with a report-only policy then enforce.',
+    'clickjacking':      'Add X-Frame-Options: DENY and a frame-ancestors CSP directive.',
+    'header':            'Add the missing security header in the web-server or application configuration. Verify at securityheaders.com.',
+    'default':           'Change all default passwords before exposing this service publicly.',
+}
+
+
+def _get_remediation(finding: dict) -> str:
+    title    = (finding.get('title',    '') or '').lower()
+    category = (finding.get('category', '') or '')
+    tags     = [(t or '').lower() for t in (finding.get('tags', []) or [])]
+
+    for kw, advice in _KEYWORD_REMEDIATION.items():
+        if kw in title:
+            return advice
+
+    tag_map = {
+        'cve': _REMEDIATION['CVE'],
+        'sqli': _KEYWORD_REMEDIATION['sql injection'],
+        'xss': _KEYWORD_REMEDIATION['xss'],
+        'ssrf': _KEYWORD_REMEDIATION['ssrf'],
+        'rce': _KEYWORD_REMEDIATION['rce'],
+        'lfi': _KEYWORD_REMEDIATION['lfi'],
+        'cors': _KEYWORD_REMEDIATION['cors'],
+        'takeover': _REMEDIATION['Takeover Risk'],
+        'default-login': _REMEDIATION['Default Credentials'],
+        'ssl': _REMEDIATION['SSL/TLS'],
+        'tls': _REMEDIATION['SSL/TLS'],
+        'cloud': _REMEDIATION['Cloud'],
+        'exposure': _REMEDIATION['Information Exposure'],
+        'misconfiguration': _REMEDIATION['Misconfiguration'],
+    }
+    for tag in tags:
+        for key, advice in tag_map.items():
+            if key in tag:
+                return advice
+
+    if category in _REMEDIATION:
+        return _REMEDIATION[category]
+
+    severity = (finding.get('severity', '') or '').upper()
+    if severity == 'CRITICAL':
+        return ('Critical severity - isolate the affected service, contact your security team, '
+                'and apply the vendor fix or compensating control within 24 hours.')
+    if severity == 'HIGH':
+        return ('Apply the relevant vendor patch or configuration fix within 7 days. '
+                'Review access logs for signs of exploitation.')
+    return ('Review the finding details and apply the relevant vendor hardening guide. '
+            'Re-test after remediation to confirm resolution.')
+
+
+def _effort(finding: dict) -> str:
+    cat   = (finding.get('category', '') or '').lower()
+    title = (finding.get('title',    '') or '').lower()
+    for kw in ['rce', 'sql', 'injection', 'ssrf', 'traversal', 'cloud', 'architecture']:
+        if kw in title or kw in cat:
+            return 'High'
+    for kw in ['header', 'default', 'ssl', 'tls', 'cors', 'banner', 'hsts', 'csp', 'clickjack']:
+        if kw in title or kw in cat:
+            return 'Low'
+    return 'Medium'
+
+
+# ── Main class ─────────────────────────────────────────────────────────────────
 
 class VulnerabilityReportGenerator:
-    def __init__(self, scan_results, output_path):
-        self.results = scan_results
+
+    def __init__(self, scan_results: dict, output_path: str):
+        self.results     = scan_results
         self.output_path = output_path
-        self.styles = getSampleStyleSheet()
-        self._create_custom_styles()
-    
-    def _create_custom_styles(self):
-        """Create custom styles for the report"""
-        self.styles.add(ParagraphStyle(
-            name='CustomTitle',
-            parent=self.styles['Heading1'],
-            fontSize=24,
-            textColor=colors.HexColor('#dc2626'),
-            spaceAfter=30,
-            alignment=TA_CENTER,
-            fontName='Helvetica-Bold'
-        ))
-        
-        self.styles.add(ParagraphStyle(
-            name='SectionHeader',
-            parent=self.styles['Heading2'],
-            fontSize=16,
-            textColor=colors.HexColor('#dc2626'),
-            spaceAfter=12,
-            spaceBefore=12,
-            fontName='Helvetica-Bold'
-        ))
-        
-        self.styles.add(ParagraphStyle(
-            name='FindingTitle',
-            fontSize=12,
-            textColor=colors.black,
-            fontName='Helvetica-Bold',
-            spaceAfter=6
-        ))
-        
-        self.styles.add(ParagraphStyle(
-            name='CategoryBadge',
-            fontSize=9,
-            textColor=colors.white,
-            fontName='Helvetica-Bold'
-        ))
-    
-    def _get_risk_color(self, severity):
-        """Return color based on severity level"""
-        colors_map = {
-            'CRITICAL': colors.HexColor('#dc2626'),
-            'HIGH': colors.HexColor('#ea580c'),
-            'MEDIUM': colors.HexColor('#eab308'),
-            'LOW': colors.HexColor('#16a34a')
-        }
-        return colors_map.get(severity, colors.grey)
-    
-    def _get_category_color(self, category):
-        """Return color based on category"""
-        colors_map = {
-            'CVE': colors.HexColor('#b91c1c'),
-            'Misconfiguration': colors.HexColor('#c2410c'),
-            'Information Exposure': colors.HexColor('#ca8a04'),
-            'Takeover Risk': colors.HexColor('#dc2626'),
-            'Default Credentials': colors.HexColor('#991b1b'),
-            'SSL/TLS': colors.HexColor('#ea580c'),
-            'Technology Detection': colors.HexColor('#0891b2'),
-            'Infrastructure': colors.HexColor('#4338ca')
-        }
-        return colors_map.get(category, colors.HexColor('#6b7280'))
-    
-    def _create_header(self, story):
-        """Create report header"""
-        title = Paragraph("RedShield Cyber", self.styles['CustomTitle'])
-        subtitle = Paragraph("Comprehensive Security Assessment Report", self.styles['Heading2'])
-        
-        story.append(title)
-        story.append(subtitle)
-        story.append(Spacer(1, 0.3*inch))
-    
-    def _create_executive_summary(self, story):
-        """Create executive summary section"""
-        story.append(Paragraph("Executive Summary", self.styles['SectionHeader']))
-        
-        target = self.results.get('target', 'N/A')
-        scan_date = self.results.get('scan_date', 'N/A')
-        risk_score = self.results.get('risk_score', 0)
-        findings_count = len(self.results.get('findings', []))
-        
-        # Determine risk level
-        if risk_score >= 75:
-            risk_level = "CRITICAL"
-        elif risk_score >= 45:
-            risk_level = "HIGH"
-        elif risk_score >= 15:
-            risk_level = "MEDIUM"
-        else:
-            risk_level = "LOW"
-        
-        # Get scan details
-        scan_details = self.results.get('scan_details', {})
-        nmap_completed = scan_details.get('nmap_completed', False)
-        nuclei_completed = scan_details.get('nuclei_completed', False)
-        templates_used = scan_details.get('templates_used', [])
-        
-        summary_data = [
-            ['Target', target],
-            ['Scan Date', scan_date],
-            ['Risk Score', f"{risk_score}/100"],
-            ['Risk Level', risk_level],
-            ['Total Findings', str(findings_count)],
-            ['Port Scan', 'Completed ✓' if nmap_completed else 'Skipped'],
-            ['Vulnerability Scan', 'Completed ✓' if nuclei_completed else 'Skipped'],
-            ['Template Categories', f"{len(templates_used)} categories" if templates_used else 'N/A']
+        self.styles      = getSampleStyleSheet()
+        self._add_styles()
+
+    def _add_styles(self):
+        S = self.styles
+        defs = [
+            ('RSSubH',  dict(fontSize=11, textColor=ZINC_800, fontName='Helvetica-Bold', spaceBefore=8, spaceAfter=4)),
+            ('RSBody',  dict(fontSize=9,  textColor=ZINC_800, fontName='Helvetica',      leading=14, spaceAfter=3)),
+            ('RSBodySm',dict(fontSize=8,  textColor=ZINC_600, fontName='Helvetica',      leading=12, spaceAfter=2)),
+            ('RSMono',  dict(fontSize=8,  textColor=ZINC_700, fontName='Courier',        leading=11)),
+            ('RSRight', dict(fontSize=8,  textColor=ZINC_600, fontName='Helvetica',      alignment=TA_RIGHT)),
+            ('RSCenter',dict(fontSize=9,  textColor=ZINC_800, fontName='Helvetica',      alignment=TA_CENTER)),
+            ('RSSectionH', dict(fontSize=15, textColor=RED, fontName='Helvetica-Bold',   spaceBefore=12, spaceAfter=8)),
         ]
-        
-        summary_table = Table(summary_data, colWidths=[2*inch, 4*inch])
-        summary_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#27272a')),
-            ('TEXTCOLOR', (0, 0), (0, -1), colors.white),
-            ('BACKGROUND', (1, 0), (1, -1), colors.HexColor('#f4f4f5')),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-            ('FONTSIZE', (0, 0), (-1, -1), 11),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
-            ('TOPPADDING', (0, 0), (-1, -1), 12),
-            ('GRID', (0, 0), (-1, -1), 1, colors.grey)
-        ]))
-        
-        story.append(summary_table)
-        story.append(Spacer(1, 0.3*inch))
-        
-        # Add severity breakdown if available
-        severity_breakdown = scan_details.get('severity_breakdown', {})
-        if severity_breakdown and any(severity_breakdown.values()):
-            story.append(Paragraph("Severity Breakdown", self.styles['Heading3']))
-            
-            breakdown_data = [['Severity', 'Count']]
-            for severity in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']:
-                count = severity_breakdown.get(severity, 0)
-                if count > 0:
-                    breakdown_data.append([severity, str(count)])
-            
-            if len(breakdown_data) > 1:  # Only create table if there's data
-                breakdown_table = Table(breakdown_data, colWidths=[2*inch, 1.5*inch])
-                breakdown_table.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#27272a')),
-                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                    ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-                    ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                    ('FONTSIZE', (0, 0), (-1, -1), 11),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-                    ('TOPPADDING', (0, 0), (-1, -1), 10),
-                    ('GRID', (0, 0), (-1, -1), 1, colors.grey)
-                ]))
-                story.append(breakdown_table)
-                story.append(Spacer(1, 0.3*inch))
-    
-    def _create_findings_section(self, story):
-        """Create detailed findings section"""
-        findings = self.results.get('findings', [])
-        
-        if not findings:
-            story.append(Paragraph("Findings", self.styles['SectionHeader']))
-            story.append(Paragraph("✓ No vulnerabilities detected. Target appears secure.", self.styles['Normal']))
-            return
-        
-        story.append(Paragraph(f"Detailed Findings ({len(findings)} issues)", self.styles['SectionHeader']))
-        
-        # Group findings by severity
-        severity_order = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
-        grouped = {sev: [] for sev in severity_order}
-        
-        for finding in findings:
-            sev = finding.get('severity', 'LOW').upper()
-            if sev in grouped:
-                grouped[sev].append(finding)
-        
-        # Display findings by severity
-        for severity in severity_order:
-            severity_findings = grouped[severity]
-            if not severity_findings:
-                continue
-            
-            story.append(Spacer(1, 0.2*inch))
-            color_hex = self._get_risk_color(severity).hexval()
-            severity_header = Paragraph(
-                f"<font color='{color_hex}'>{severity} Severity ({len(severity_findings)} findings)</font>",
-                self.styles['Heading3']
-            )
-            story.append(severity_header)
-            story.append(Spacer(1, 0.1*inch))
-            
-            for idx, finding in enumerate(severity_findings, 1):
-                title = finding.get('title', 'Unnamed Issue')
-                description = finding.get('description', 'No description provided')
-                category = finding.get('category', 'General')
-                matched_at = finding.get('matched_at', '')
-                tags = finding.get('tags', [])
-                
-                # Clean up description (remove excessive detail if too long)
-                if len(description) > 500:
-                    description = description[:500] + "..."
-                
-                # Build finding content
-                finding_content = [
-                    [Paragraph(f"<b>{idx}. {title}</b>", self.styles['FindingTitle'])]
-                ]
-                
-                # Add category badge
-                category_color = self._get_category_color(category).hexval()
-                category_text = Paragraph(
-                    f"<font color='white' bgcolor='{category_color}'> {category} </font>",
-                    self.styles['Normal']
-                )
-                finding_content.append([category_text])
-                
-                # Add description
-                finding_content.append([Paragraph(f"<b>Description:</b> {description}", self.styles['Normal'])])
-                
-                # Add matched location if different from target
-                if matched_at and matched_at != self.results.get('target'):
-                    finding_content.append([Paragraph(f"<b>Location:</b> {matched_at}", self.styles['Normal'])])
-                
-                # Add tags if present
-                if tags and len(tags) > 0:
-                    tags_str = ', '.join(tags[:5])  # Limit to 5 tags
-                    if len(tags) > 5:
-                        tags_str += f' (+{len(tags)-5} more)'
-                    finding_content.append([Paragraph(f"<b>Tags:</b> {tags_str}", self.styles['Normal'])])
-                
-                finding_table = Table(finding_content, colWidths=[6.5*inch])
-                finding_table.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#fafafa')),
-                    ('BOX', (0, 0), (-1, -1), 1, colors.grey),
-                    ('LEFTPADDING', (0, 0), (-1, -1), 12),
-                    ('RIGHTPADDING', (0, 0), (-1, -1), 12),
-                    ('TOPPADDING', (0, 0), (-1, -1), 8),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-                ]))
-                
-                story.append(finding_table)
-                story.append(Spacer(1, 0.15*inch))
-    
-    def _create_scan_methodology(self, story):
-        """Create methodology section explaining scan tools and templates"""
-        story.append(PageBreak())
-        story.append(Paragraph("Scan Methodology", self.styles['SectionHeader']))
-        
-        scan_details = self.results.get('scan_details', {})
-        templates_used = scan_details.get('templates_used', [])
-        tools_found = scan_details.get('tools_found', {})
-        
-        methodology_text = """This comprehensive security assessment utilized industry-standard tools 
-        and methodologies to identify vulnerabilities, misconfigurations, and security exposures across 
-        your infrastructure."""
-        
-        story.append(Paragraph(methodology_text, self.styles['Normal']))
-        story.append(Spacer(1, 0.15*inch))
-        
-        # Tools used
-        story.append(Paragraph("Tools Utilized:", self.styles['Heading3']))
-        
-        tools_data = [['Tool', 'Purpose', 'Status']]
-        
-        if tools_found.get('nmap'):
-            tools_data.append(['Nmap', 'Port scanning & service detection', '✓ Available'])
-        else:
-            tools_data.append(['Nmap', 'Port scanning & service detection', '✗ Not found'])
-            
-        if tools_found.get('nuclei'):
-            tools_data.append(['Nuclei', 'Vulnerability detection', '✓ Available'])
-        else:
-            tools_data.append(['Nuclei', 'Vulnerability detection', '✗ Not found'])
-        
-        tools_table = Table(tools_data, colWidths=[1.5*inch, 3*inch, 1.5*inch])
-        tools_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#27272a')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 10),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-            ('TOPPADDING', (0, 0), (-1, -1), 10),
-            ('GRID', (0, 0), (-1, -1), 1, colors.grey)
-        ]))
-        story.append(tools_table)
-        story.append(Spacer(1, 0.2*inch))
-        
-        # Template categories if nuclei was used
-        if templates_used:
-            story.append(Paragraph("Vulnerability Detection Templates:", self.styles['Heading3']))
-            
-            template_descriptions = {
-                'cves': 'Known Common Vulnerabilities and Exposures',
-                'misconfiguration': 'Server and application misconfigurations',
-                'exposures': 'Information disclosure vulnerabilities',
-                'takeovers': 'Subdomain and service takeover risks',
-                'default-logins': 'Default credential detection',
-                'technologies': 'Technology stack identification',
-                'ssl': 'SSL/TLS configuration issues',
-                'headers': 'Security header misconfigurations',
-                'files': 'Sensitive file exposures',
-                'network': 'Network-level vulnerabilities',
-                'cloud': 'Cloud infrastructure misconfigurations'
-            }
-            
-            template_data = [['Category', 'Description']]
-            for template in templates_used:
-                desc = template_descriptions.get(template, 'Security assessment')
-                template_data.append([template.upper(), desc])
-            
-            template_table = Table(template_data, colWidths=[1.5*inch, 4.5*inch])
-            template_table.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#27272a')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, -1), 9),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-                ('TOPPADDING', (0, 0), (-1, -1), 8),
-                ('GRID', (0, 0), (-1, -1), 1, colors.grey)
-            ]))
-            story.append(template_table)
-            story.append(Spacer(1, 0.2*inch))
-    
-    def _create_recommendations(self, story):
-        """Create recommendations section"""
-        story.append(PageBreak())
-        story.append(Paragraph("Remediation Recommendations", self.styles['SectionHeader']))
-        
+        for name, kw in defs:
+            if name not in S:
+                base = kw.pop('parent', S['Normal'])
+                S.add(ParagraphStyle(name=name, parent=base, **kw))
+
+    def _hr(self, color=ZINC_200, thickness=0.5):
+        return HRFlowable(width='100%', thickness=thickness, color=color, spaceAfter=4, spaceBefore=2)
+
+    def _risk_label(self, score):
+        if score >= 75: return 'CRITICAL'
+        if score >= 45: return 'HIGH'
+        if score >= 15: return 'MEDIUM'
+        return 'LOW'
+
+    def _status_color(self, code):
+        if not code: return ZINC_600
+        if code < 300: return colors.HexColor('#16a34a')
+        if code < 400: return colors.HexColor('#d97706')
+        if code < 500: return colors.HexColor('#ea580c')
+        return colors.HexColor('#dc2626')
+
+    def _section_title(self, story, number, title):
+        story.append(Spacer(1, 3*mm))
+        story.append(HRFlowable(width='100%', thickness=1.5, color=RED, spaceAfter=4))
+        story.append(Paragraph(
+            f"<font color='#dc2626'>{number}</font>  {title}",
+            self.styles['RSSectionH']
+        ))
+
+    def _on_page(self, canvas, doc):
+        canvas.saveState()
+        canvas.setFont('Helvetica', 7)
+        canvas.setFillColor(ZINC_600)
+        w, h = A4
+        canvas.drawString(20*mm, 10*mm, "RedShield Cyber - Confidential Security Report")
+        canvas.drawRightString(w - 20*mm, 10*mm, f"Page {doc.page}")
+        canvas.restoreState()
+
+    # ── Cover ──────────────────────────────────────────────────────────────────
+
+    def _cover_page(self, story):
         risk_score = self.results.get('risk_score', 0)
-        
-        # Priority recommendations based on risk score
-        if risk_score >= 75:
-            priority_text = """<font color='#dc2626'><b>⚠ CRITICAL PRIORITY:</b></font> Your infrastructure 
-            has critical security issues requiring immediate attention. We recommend engaging a security 
-            professional within 24-48 hours."""
-            story.append(Paragraph(priority_text, self.styles['Normal']))
-            story.append(Spacer(1, 0.15*inch))
-        elif risk_score >= 45:
-            priority_text = """<font color='#ea580c'><b>⚠ HIGH PRIORITY:</b></font> Several significant 
-            security issues were identified. Address these findings within the next week to reduce risk exposure."""
-            story.append(Paragraph(priority_text, self.styles['Normal']))
-            story.append(Spacer(1, 0.15*inch))
-        
-        story.append(Paragraph("General Security Best Practices:", self.styles['Heading3']))
-        
-        recommendations = [
-            "1. <b>Immediate Action:</b> Address all CRITICAL and HIGH severity findings within 7 days",
-            "2. <b>Patch Management:</b> Implement a regular update schedule for all software, frameworks, and dependencies",
-            "3. <b>Access Control:</b> Review and strengthen authentication mechanisms; enable multi-factor authentication (MFA)",
-            "4. <b>Configuration Hardening:</b> Apply security hardening guidelines to all servers and services",
-            "5. <b>Monitoring:</b> Implement comprehensive logging, monitoring, and alerting for security events",
-            "6. <b>Incident Response:</b> Develop and test an incident response plan",
-            "7. <b>Security Training:</b> Conduct regular security awareness training for all staff",
-            "8. <b>Continuous Assessment:</b> Schedule quarterly vulnerability assessments and penetration tests",
-            "9. <b>Backup & Recovery:</b> Ensure regular backups are performed and tested",
-            "10. <b>Network Segmentation:</b> Isolate critical systems and implement proper network segmentation"
+        risk_level = self._risk_label(risk_score)
+        target     = self.results.get('target', 'N/A')
+        scan_date  = self.results.get('scan_date', datetime.utcnow().strftime('%Y-%m-%d %H:%M'))
+        sev_c      = SEV_COLORS.get(risk_level, ZINC_600)
+        sev_bg     = SEV_BG.get(risk_level, ZINC_100)
+
+        brand_style = ParagraphStyle('Brand', fontName='Helvetica-Bold', fontSize=26,
+                                     textColor=WHITE, alignment=TA_CENTER)
+        hdr = Table([[Paragraph(
+            f"<font color='#dc2626'>RedShield</font><font color='white'>Cyber</font>",
+            brand_style
+        )]], colWidths=[170*mm])
+        hdr.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(-1,-1), ZINC_900),
+            ('TOPPADDING',    (0,0),(-1,-1), 28),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 12),
+        ]))
+        story.append(hdr)
+        story.append(Spacer(1, 8*mm))
+
+        story.append(Paragraph("Security Assessment Report",
+            ParagraphStyle('CT', fontName='Helvetica-Bold', fontSize=20,
+                           textColor=ZINC_800, alignment=TA_CENTER, spaceAfter=3)))
+        story.append(Paragraph("Automated Vulnerability & Attack Surface Analysis",
+            ParagraphStyle('CS', fontName='Helvetica', fontSize=11,
+                           textColor=ZINC_600, alignment=TA_CENTER, spaceAfter=18)))
+
+        badge = Table([
+            [Paragraph(f"<b>{risk_level}</b>",
+                       ParagraphStyle('BL', fontName='Helvetica-Bold', fontSize=22,
+                                      textColor=sev_c, alignment=TA_CENTER)),
+             Paragraph(f"<b>{risk_score}</b>/100",
+                       ParagraphStyle('BS', fontName='Helvetica-Bold', fontSize=24,
+                                      textColor=ZINC_800, alignment=TA_CENTER)),
+            ]
+        ], colWidths=[85*mm, 85*mm])
+        badge.setStyle(TableStyle([
+            ('BOX',           (0,0),(0,0), 2, sev_c),
+            ('BOX',           (1,0),(1,0), 2, ZINC_700),
+            ('BACKGROUND',    (0,0),(0,0), sev_bg),
+            ('BACKGROUND',    (1,0),(1,0), ZINC_100),
+            ('TOPPADDING',    (0,0),(-1,-1), 14),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 14),
+        ]))
+        story.append(badge)
+        story.append(Spacer(1, 8*mm))
+
+        meta = [
+            ['Target',       target],
+            ['Scan Date',    scan_date],
+            ['Total Findings', str(len(self.results.get('findings', [])))],
+            ['Assets Found', str(len(self.results.get('assets', [])))],
+            ['Generated',    datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')],
         ]
-        
-        for rec in recommendations:
-            story.append(Paragraph(rec, self.styles['Normal']))
-            story.append(Spacer(1, 0.08*inch))
-        
-        story.append(Spacer(1, 0.2*inch))
-        
-        # Category-specific recommendations based on findings
-        findings = self.results.get('findings', [])
-        categories_found = set(f.get('category', '') for f in findings)
-        
-        if categories_found:
-            story.append(Paragraph("Specific Recommendations by Category:", self.styles['Heading3']))
-            
-            category_recommendations = {
-                'CVE': 'Apply vendor security patches immediately. Subscribe to security advisories for your technology stack.',
-                'Misconfiguration': 'Review and harden server/application configurations using CIS benchmarks as a guide.',
-                'Information Exposure': 'Implement proper access controls and remove unnecessary information disclosure.',
-                'Takeover Risk': 'Audit DNS records and remove unused subdomains. Implement monitoring for orphaned resources.',
-                'Default Credentials': 'Change all default passwords immediately. Implement a strong password policy.',
-                'SSL/TLS': 'Update SSL/TLS configurations to use modern cipher suites and protocols (TLS 1.2+).',
-                'Technology Detection': 'Minimize information leakage about your technology stack in HTTP headers and responses.',
-                'Infrastructure': 'Close unnecessary ports and services. Implement network segmentation and firewall rules.'
-            }
-            
-            for category in categories_found:
-                if category in category_recommendations:
-                    rec_text = f"<b>{category}:</b> {category_recommendations[category]}"
-                    story.append(Paragraph(rec_text, self.styles['Normal']))
-                    story.append(Spacer(1, 0.08*inch))
-    
-    def _create_footer_section(self, story):
-        """Create footer with disclaimer"""
-        story.append(Spacer(1, 0.5*inch))
-        story.append(Paragraph("Disclaimer & Scope", self.styles['SectionHeader']))
-        
-        disclaimer = """This automated security assessment provides a point-in-time snapshot of potential 
-        vulnerabilities and security issues. RedShield Cyber makes no warranties regarding the completeness 
-        or accuracy of this assessment. This scan should be supplemented with:
-        
-        • Manual security testing and code review
-        • Authenticated scanning where applicable
-        • Regular continuous monitoring
-        • Professional penetration testing
-        • Security architecture review
-        
-        The findings in this report are based on publicly available security templates and scanning 
-        methodologies. Not all vulnerabilities may be detected by automated tools. This assessment does 
-        not guarantee the absence of security issues beyond those identified."""
-        
-        story.append(Paragraph(disclaimer, self.styles['Normal']))
-        story.append(Spacer(1, 0.2*inch))
-        
-        contact_info = """<b>Contact Information:</b><br/>
-        For questions about this report or to schedule a comprehensive security assessment, contact 
-        RedShield Cyber at contact@redshieldcyber.com"""
-        
-        story.append(Paragraph(contact_info, self.styles['Normal']))
-        story.append(Spacer(1, 0.2*inch))
-        
-        footer = Paragraph(
-            f"© {datetime.now().year} RedShield Cyber. All rights reserved. | Report Generated: {self.results.get('scan_date', 'N/A')}",
-            self.styles['Normal']
+        mt = Table(meta, colWidths=[45*mm, 125*mm])
+        mt.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(0,-1), ZINC_800),
+            ('TEXTCOLOR',     (0,0),(0,-1), WHITE),
+            ('FONTNAME',      (0,0),(0,-1), 'Helvetica-Bold'),
+            ('FONTSIZE',      (0,0),(-1,-1), 9),
+            ('TOPPADDING',    (0,0),(-1,-1), 6),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 6),
+            ('LEFTPADDING',   (0,0),(-1,-1), 10),
+            ('GRID',          (0,0),(-1,-1), 0.5, ZINC_200),
+            ('ROWBACKGROUNDS',(0,0),(-1,-1), [ZINC_100, WHITE]),
+        ]))
+        story.append(mt)
+        story.append(Spacer(1, 8*mm))
+        story.append(Paragraph(
+            "CONFIDENTIAL - Distribution restricted to authorised personnel only.",
+            ParagraphStyle('Conf', fontName='Helvetica-Oblique', fontSize=8,
+                           textColor=ZINC_600, alignment=TA_CENTER)))
+        story.append(PageBreak())
+
+    # ── Section 1: Executive Summary ──────────────────────────────────────────
+
+    def _section_1_summary(self, story):
+        self._section_title(story, '01', 'Executive Summary')
+
+        findings   = self.results.get('findings', [])
+        risk_score = self.results.get('risk_score', 0)
+        risk_level = self._risk_label(risk_score)
+        assets     = self.results.get('assets', [])
+        scan_dets  = self.results.get('scan_details', {})
+
+        sev_counts = {'CRITICAL':0,'HIGH':0,'MEDIUM':0,'LOW':0}
+        for f in findings:
+            s = (f.get('severity') or 'LOW').upper()
+            if s in sev_counts: sev_counts[s] += 1
+
+        sev_c = SEV_COLORS.get(risk_level, ZINC_600).hexval()
+        live  = [a for a in assets if a.get('status_code') and a['status_code'] < 500]
+
+        narrative = (
+            f"A comprehensive automated security assessment was performed against "
+            f"<b>{self.results.get('target','N/A')}</b>. "
+            f"The scan identified <b>{len(findings)}</b> finding(s), "
+            f"resulting in an overall risk score of "
+            f"<font color='{sev_c}'><b>{risk_score}/100 ({risk_level})</b></font>."
         )
-        story.append(footer)
-    
-    def generate(self):
-        """Generate the PDF report"""
+        if sev_counts['CRITICAL'] or sev_counts['HIGH']:
+            narrative += (
+                f" <font color='#dc2626'><b>{sev_counts['CRITICAL']} critical</b></font> and "
+                f"<b>{sev_counts['HIGH']} high</b>-severity issues require immediate attention."
+            )
+        if assets:
+            narrative += (
+                f" Asset discovery revealed <b>{len(assets)}</b> subdomain(s) with "
+                f"<b>{len(live)}</b> live HTTP endpoint(s)."
+            )
+        story.append(Paragraph(narrative, self.styles['RSBody']))
+        story.append(Spacer(1, 3*mm))
+
+        # Risk bar
+        filled = max(1, risk_score // 10)
+        cells  = [Paragraph('', self.styles['RSBody']) for _ in range(10)]
+        bar    = Table([cells], colWidths=[16*mm]*10, rowHeights=[6*mm])
+        bs = [('TOPPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),0),
+              ('GRID',(0,0),(-1,-1),0.5,WHITE)]
+        for i in range(10):
+            bs.append(('BACKGROUND',(i,0),(i,0),
+                        SEV_COLORS.get(risk_level,ZINC_600) if i < filled else ZINC_200))
+        bar.setStyle(TableStyle(bs))
+        story.append(bar)
+        story.append(Paragraph(f"Risk Score: {risk_score}/100 - {risk_level}",
+            ParagraphStyle('BL2', fontName='Helvetica-Bold', fontSize=8,
+                           textColor=SEV_COLORS.get(risk_level,ZINC_600),
+                           alignment=TA_CENTER, spaceAfter=5)))
+
+        # Metrics table
+        nmap_ok   = scan_dets.get('nmap_completed', False)
+        nucl_ok   = scan_dets.get('nuclei_completed', False)
+        metrics = [
+            ['Metric','Value'],
+            ['Target',                 self.results.get('target','N/A')],
+            ['Scan Date',              self.results.get('scan_date','N/A')],
+            ['Risk Score',             f"{risk_score}/100"],
+            ['Risk Level',             risk_level],
+            ['Total Findings',         str(len(findings))],
+            ['Critical / High',        f"{sev_counts['CRITICAL']} / {sev_counts['HIGH']}"],
+            ['Medium / Low',           f"{sev_counts['MEDIUM']} / {sev_counts['LOW']}"],
+            ['Assets Discovered',      str(len(assets))],
+            ['Live HTTP Endpoints',    str(len(live))],
+            ['Port Scan',              'Completed' if nmap_ok  else 'Not run'],
+            ['Vulnerability Scan',     'Completed' if nucl_ok else 'Not run'],
+        ]
+        mt = Table(metrics, colWidths=[70*mm, 100*mm])
+        mt.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+            ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+            ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+            ('BACKGROUND',    (0,1),(0,-1), ZINC_100),
+            ('FONTNAME',      (0,1),(0,-1), 'Helvetica-Bold'),
+            ('FONTSIZE',      (0,0),(-1,-1), 9),
+            ('TOPPADDING',    (0,0),(-1,-1), 6),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 6),
+            ('LEFTPADDING',   (0,0),(-1,-1), 10),
+            ('GRID',          (0,0),(-1,-1), 0.5, ZINC_200),
+            ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+        ]))
+        story.append(mt)
+
+        # Severity breakdown
+        story.append(Spacer(1, 4*mm))
+        story.append(Paragraph("Severity Breakdown", self.styles['RSSubH']))
+        total  = max(sum(sev_counts.values()), 1)
+        sev_rows = [['Severity','Count','Distribution']]
+        for sev in ['CRITICAL','HIGH','MEDIUM','LOW']:
+            cnt = sev_counts[sev]
+            bar_w = int((cnt / total) * 38)
+            sev_rows.append([sev, str(cnt), '|' * max(bar_w, 1 if cnt else 0)])
+        st = Table(sev_rows, colWidths=[35*mm, 18*mm, 117*mm])
+        sts = TableStyle([
+            ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+            ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+            ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE',      (0,0),(-1,-1), 9),
+            ('TOPPADDING',    (0,0),(-1,-1), 5),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 5),
+            ('LEFTPADDING',   (0,0),(-1,-1), 10),
+            ('GRID',          (0,0),(-1,-1), 0.5, ZINC_200),
+        ])
+        for i, sev in enumerate(['CRITICAL','HIGH','MEDIUM','LOW'], 1):
+            c = SEV_COLORS.get(sev, ZINC_600)
+            sts.add('TEXTCOLOR', (0,i),(0,i), c)
+            sts.add('FONTNAME',  (0,i),(0,i), 'Helvetica-Bold')
+            sts.add('TEXTCOLOR', (2,i),(2,i), c)
+        st.setStyle(sts)
+        story.append(st)
+        story.append(PageBreak())
+
+    # ── Section 2: Attack Surface ──────────────────────────────────────────────
+
+    def _section_2_attack_surface(self, story):
+        self._section_title(story, '02', 'Attack Surface')
+        assets = self.results.get('assets', [])
+
+        if not assets:
+            story.append(Paragraph(
+                "No asset discovery data is available for this report. "
+                "Run a new scan to include subfinder and httpx results.",
+                self.styles['RSBody']))
+            story.append(PageBreak())
+            return
+
+        live     = [a for a in assets if a.get('status_code') and a['status_code'] < 500]
+        tech_all = set()
+        for a in assets:
+            for t in (a.get('tech_stack') or []):
+                if t: tech_all.add(t)
+
+        # Summary stats
+        stats = [
+            ['Metric', 'Value'],
+            ['Subdomains Enumerated (subfinder)', str(len(assets))],
+            ['Live HTTP Endpoints (httpx)',        str(len(live))],
+            ['Unique Technologies Detected',       str(len(tech_all))],
+        ]
+        st = Table(stats, colWidths=[90*mm, 80*mm])
+        st.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+            ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+            ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+            ('BACKGROUND',    (0,1),(0,-1), ZINC_100),
+            ('FONTNAME',      (0,1),(0,-1), 'Helvetica-Bold'),
+            ('FONTSIZE',      (0,0),(-1,-1), 9),
+            ('TOPPADDING',    (0,0),(-1,-1), 6),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 6),
+            ('LEFTPADDING',   (0,0),(-1,-1), 10),
+            ('GRID',          (0,0),(-1,-1), 0.5, ZINC_200),
+            ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+        ]))
+        story.append(st)
+
+        if tech_all:
+            story.append(Spacer(1, 3*mm))
+            story.append(Paragraph(
+                "<b>Detected Technologies:</b> " + ", ".join(sorted(tech_all)[:30]),
+                self.styles['RSBodySm']))
+
+        story.append(Spacer(1, 4*mm))
+        story.append(Paragraph("Discovered Hosts", self.styles['RSSubH']))
+
+        hdr = [
+            Paragraph('<b>Subdomain</b>',  self.styles['RSBodySm']),
+            Paragraph('<b>IP Address</b>', self.styles['RSBodySm']),
+            Paragraph('<b>Status</b>',     self.styles['RSBodySm']),
+            Paragraph('<b>Page Title</b>', self.styles['RSBodySm']),
+            Paragraph('<b>Tech Stack</b>', self.styles['RSBodySm']),
+        ]
+        rows = [hdr]
+        for a in assets:
+            code = a.get('status_code')
+            sc   = self._status_color(code)
+            tech = ', '.join((a.get('tech_stack') or [])[:4])
+            rows.append([
+                Paragraph(a.get('subdomain','—') or '—', self.styles['RSMono']),
+                Paragraph(a.get('ip','—')         or '—', self.styles['RSMono']),
+                Paragraph(f"<font color='{sc.hexval()}'><b>{code or '—'}</b></font>",
+                          self.styles['RSBodySm']),
+                Paragraph((a.get('title') or '—')[:50], self.styles['RSBodySm']),
+                Paragraph(tech or '—', self.styles['RSBodySm']),
+            ])
+
+        CHUNK = 35
+        for i in range(0, len(rows), CHUNK):
+            chunk = rows[i:i+CHUNK]
+            t = Table(chunk, colWidths=[50*mm, 30*mm, 18*mm, 42*mm, 30*mm])
+            t.setStyle(TableStyle([
+                ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+                ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+                ('FONTSIZE',      (0,0),(-1,-1), 8),
+                ('TOPPADDING',    (0,0),(-1,-1), 4),
+                ('BOTTOMPADDING', (0,0),(-1,-1), 4),
+                ('LEFTPADDING',   (0,0),(-1,-1), 5),
+                ('GRID',          (0,0),(-1,-1), 0.3, ZINC_200),
+                ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+                ('VALIGN',        (0,0),(-1,-1), 'TOP'),
+            ]))
+            story.append(t)
+            if i + CHUNK < len(rows):
+                story.append(Spacer(1, 2*mm))
+
+        story.append(PageBreak())
+
+    # ── Section 3: Critical Findings ──────────────────────────────────────────
+
+    def _finding_card(self, story, idx, finding, show_rem=True):
+        sev  = (finding.get('severity') or 'LOW').upper()
+        sev_c  = SEV_COLORS.get(sev, ZINC_600)
+        sev_bg = SEV_BG.get(sev, ZINC_100)
+        title  = finding.get('title', 'Unnamed Finding') or 'Unnamed Finding'
+        desc   = (finding.get('description') or 'No description provided.')
+        if len(desc) > 550: desc = desc[:550] + '...'
+        cat      = finding.get('category', 'General') or 'General'
+        location = finding.get('matched_at', '') or ''
+        tags     = finding.get('tags', []) or []
+
+        sev_hex = sev_c.hexval()
+
+        inner_rows = [
+            [Paragraph(f"<b>{idx}. {title}</b>",
+                       ParagraphStyle('FT', fontName='Helvetica-Bold', fontSize=10,
+                                      textColor=ZINC_800, spaceAfter=3)),
+             Paragraph(f"<font color='{sev_hex}'><b>{sev}</b></font>",
+                       ParagraphStyle('FB', fontName='Helvetica-Bold', fontSize=9,
+                                      textColor=sev_c, alignment=TA_RIGHT))],
+            [Paragraph(f"<b>Category:</b> {cat}", self.styles['RSBodySm']), ''],
+            [Paragraph(f"<b>Description:</b> {desc}", self.styles['RSBody']), ''],
+        ]
+        if location and location != self.results.get('target'):
+            inner_rows.append([Paragraph(f"<b>Location:</b> {location}", self.styles['RSBodySm']), ''])
+        if tags:
+            t_str = '  '.join(f"[{t}]" for t in tags[:8])
+            inner_rows.append([Paragraph(f"<b>Tags:</b> {t_str}", self.styles['RSBodySm']), ''])
+        if show_rem:
+            rem    = _get_remediation(finding)
+            effort = _effort(finding)
+            ef_c   = {'Low':'#16a34a','Medium':'#d97706','High':'#dc2626'}.get(effort,'#52525b')
+            inner_rows.append([Paragraph(f"<b>Remediation:</b> {rem}", self.styles['RSBody']), ''])
+            inner_rows.append([Paragraph(
+                f"<b>Effort:</b> <font color='{ef_c}'><b>{effort}</b></font>",
+                self.styles['RSBodySm']), ''])
+
+        card = Table(inner_rows, colWidths=[150*mm, 20*mm])
+        card.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(-1,-1), sev_bg),
+            ('BOX',           (0,0),(-1,-1), 1.5, sev_c),
+            ('LINEBEFORE',    (0,0),(0,-1),  4,   sev_c),
+            ('TOPPADDING',    (0,0),(-1,-1), 6),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 4),
+            ('LEFTPADDING',   (0,0),(-1,-1), 10),
+            ('RIGHTPADDING',  (0,0),(-1,-1), 8),
+            ('SPAN',          (0,1),(-1,1)),
+            ('SPAN',          (0,2),(-1,2)),
+            ('VALIGN',        (0,0),(-1,-1), 'TOP'),
+        ]))
+        story.append(KeepTogether([card, Spacer(1, 3*mm)]))
+
+    def _section_3_critical_findings(self, story):
+        self._section_title(story, '03', 'Critical Findings')
+        findings = self.results.get('findings', [])
+        critical = [f for f in findings if (f.get('severity') or '').upper() in ('CRITICAL','HIGH')]
+
+        if not critical:
+            story.append(Paragraph(
+                "No CRITICAL or HIGH severity findings were identified. See appendix for medium/low findings.",
+                self.styles['RSBody']))
+            story.append(PageBreak())
+            return
+
+        story.append(Paragraph(
+            f"The following <b>{len(critical)}</b> critical/high-severity finding(s) require "
+            "immediate attention. Each includes a specific remediation step and effort estimate.",
+            self.styles['RSBody']))
+        story.append(Spacer(1, 3*mm))
+        for i, f in enumerate(critical, 1):
+            self._finding_card(story, i, f, show_rem=True)
+        story.append(PageBreak())
+
+    # ── Section 4: Top Fixes ──────────────────────────────────────────────────
+
+    def _section_4_top_fixes(self, story):
+        self._section_title(story, '04', 'Top Fixes')
+        findings = self.results.get('findings', [])
+
+        story.append(Paragraph(
+            "The table ranks the top 10 highest-impact remediations by severity and effort. "
+            "Prioritise <b>Low Effort / High Severity</b> items first.",
+            self.styles['RSBody']))
+        story.append(Spacer(1, 3*mm))
+
+        if not findings:
+            story.append(Paragraph("No findings to prioritise.", self.styles['RSBody']))
+            story.append(PageBreak())
+            return
+
+        sev_ord    = {'CRITICAL':0,'HIGH':1,'MEDIUM':2,'LOW':3}
+        effort_ord = {'Low':0,'Medium':1,'High':2}
+        ranked = sorted(findings,
+            key=lambda f: (sev_ord.get((f.get('severity') or 'LOW').upper(), 3),
+                           effort_ord.get(_effort(f), 1)))[:10]
+
+        rows = [['#','Severity','Issue','Effort','Action']]
+        for i, f in enumerate(ranked, 1):
+            sev    = (f.get('severity') or 'LOW').upper()
+            sc     = SEV_COLORS.get(sev, ZINC_600).hexval()
+            effort = _effort(f)
+            ef_c   = {'Low':'#16a34a','Medium':'#d97706','High':'#dc2626'}.get(effort,'#52525b')
+            rem    = _get_remediation(f)
+            action = rem[:110] + ('...' if len(rem) > 110 else '')
+            rows.append([
+                Paragraph(f"<b>{i}</b>",                                        self.styles['RSBodySm']),
+                Paragraph(f"<font color='{sc}'><b>{sev}</b></font>",            self.styles['RSBodySm']),
+                Paragraph((f.get('title') or '')[:55],                          self.styles['RSBodySm']),
+                Paragraph(f"<font color='{ef_c}'><b>{effort}</b></font>",       self.styles['RSBodySm']),
+                Paragraph(action,                                                self.styles['RSBodySm']),
+            ])
+
+        t = Table(rows, colWidths=[8*mm, 22*mm, 42*mm, 18*mm, 80*mm])
+        t.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+            ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+            ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE',      (0,0),(-1,-1), 8),
+            ('TOPPADDING',    (0,0),(-1,-1), 5),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 5),
+            ('LEFTPADDING',   (0,0),(-1,-1), 5),
+            ('GRID',          (0,0),(-1,-1), 0.3, ZINC_200),
+            ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+            ('VALIGN',        (0,0),(-1,-1), 'TOP'),
+        ]))
+        story.append(t)
+
+        # Hardening checklist
+        story.append(Spacer(1, 5*mm))
+        story.append(Paragraph("General Security Hardening Checklist", self.styles['RSSubH']))
+        checklist = [
+            ("Patch Management",   "Apply OS and application patches within 30 days; critical patches within 72 hours."),
+            ("MFA Everywhere",     "Enable multi-factor authentication on all internet-facing admin interfaces."),
+            ("TLS Hardening",      "Enforce TLS 1.2+, disable TLS 1.0/1.1. Test at ssllabs.com."),
+            ("Security Headers",   "Deploy HSTS, CSP, X-Frame-Options, X-Content-Type-Options."),
+            ("Minimal Exposure",   "Close all unused ports. Restrict admin interfaces to VPN/allowlisted IPs."),
+            ("Credential Hygiene", "Remove default credentials. Enforce strong passwords and MFA everywhere."),
+            ("Incident Response",  "Ensure a tested IR plan is in place before an incident occurs."),
+            ("Continuous Scanning","Schedule monthly automated scans and quarterly penetration tests."),
+        ]
+        crow = [['Area', 'Action']]
+        for area, action in checklist:
+            crow.append([Paragraph(f"<b>{area}</b>", self.styles['RSBodySm']),
+                         Paragraph(action,            self.styles['RSBodySm'])])
+        ct = Table(crow, colWidths=[42*mm, 128*mm])
+        ct.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+            ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+            ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE',      (0,0),(-1,-1), 8),
+            ('TOPPADDING',    (0,0),(-1,-1), 5),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 5),
+            ('LEFTPADDING',   (0,0),(-1,-1), 8),
+            ('GRID',          (0,0),(-1,-1), 0.3, ZINC_200),
+            ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+            ('VALIGN',        (0,0),(-1,-1), 'TOP'),
+        ]))
+        story.append(ct)
+        story.append(PageBreak())
+
+    # ── Section 5: Appendix ───────────────────────────────────────────────────
+
+    def _section_5_appendix(self, story):
+        self._section_title(story, '05', 'Appendix')
+        findings = self.results.get('findings', [])
+        med_low  = [f for f in findings if (f.get('severity') or '').upper() in ('MEDIUM','LOW')]
+
+        # 5A
+        story.append(Paragraph("5A — Medium & Low Severity Findings", self.styles['RSSubH']))
+        if med_low:
+            story.append(Paragraph(
+                f"{len(med_low)} finding(s) at medium/low severity. "
+                "Remediate in the next scheduled maintenance window.",
+                self.styles['RSBody']))
+            story.append(Spacer(1, 2*mm))
+            for i, f in enumerate(med_low, 1):
+                self._finding_card(story, i, f, show_rem=True)
+        else:
+            story.append(Paragraph("No medium or low severity findings.", self.styles['RSBody']))
+
+        story.append(Spacer(1, 4*mm))
+
+        # 5B
+        story.append(self._hr())
+        story.append(Paragraph("5B — Scan Methodology & Tools", self.styles['RSSubH']))
+        scan_dets = self.results.get('scan_details', {})
+        tools_fnd = scan_dets.get('tools_found', {})
+        templates = scan_dets.get('templates_used', [])
+        assets    = self.results.get('assets', [])
+
+        story.append(Paragraph(
+            "Results are a point-in-time snapshot and should be supplemented with manual testing.",
+            self.styles['RSBody']))
+        story.append(Spacer(1, 2*mm))
+
+        tool_rows = [['Tool','Purpose','Status']]
+        for name, purpose, ran in [
+            ('subfinder', 'Subdomain enumeration (passive DNS)', bool(assets)),
+            ('httpx',     'Live host probing, tech detection',   bool(assets)),
+            ('nmap',      'Port scanning & service detection',   tools_fnd.get('nmap', False)),
+            ('nuclei',    'Template-based vulnerability scan',   tools_fnd.get('nuclei', False)),
+        ]:
+            tool_rows.append([name, purpose, 'Completed' if ran else 'Not run'])
+        tt = Table(tool_rows, colWidths=[30*mm, 95*mm, 45*mm])
+        tt.setStyle(TableStyle([
+            ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+            ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+            ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE',      (0,0),(-1,-1), 8),
+            ('TOPPADDING',    (0,0),(-1,-1), 5),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 5),
+            ('LEFTPADDING',   (0,0),(-1,-1), 8),
+            ('GRID',          (0,0),(-1,-1), 0.3, ZINC_200),
+            ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+        ]))
+        story.append(tt)
+
+        if templates:
+            story.append(Spacer(1, 3*mm))
+            tmpl_desc = {
+                'cves':'Known CVE detections','misconfiguration':'Server/app misconfigs',
+                'exposures':'Information disclosure','takeovers':'Subdomain takeover risk',
+                'default-logins':'Default credential checks','technologies':'Tech fingerprinting',
+                'ssl':'SSL/TLS configuration','headers':'Security header checks',
+                'files':'Sensitive file exposure','network':'Network-level issues',
+                'cloud':'Cloud misconfiguration',
+            }
+            trows = [['Nuclei Template','Coverage']]
+            for t in templates:
+                trows.append([t.upper(), tmpl_desc.get(t,'Security assessment')])
+            nt = Table(trows, colWidths=[45*mm, 125*mm])
+            nt.setStyle(TableStyle([
+                ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+                ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+                ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+                ('FONTSIZE',      (0,0),(-1,-1), 8),
+                ('TOPPADDING',    (0,0),(-1,-1), 4),
+                ('BOTTOMPADDING', (0,0),(-1,-1), 4),
+                ('LEFTPADDING',   (0,0),(-1,-1), 8),
+                ('GRID',          (0,0),(-1,-1), 0.3, ZINC_200),
+                ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+            ]))
+            story.append(nt)
+
+        # 5C — Scan log
+        logs = self.results.get('logs', [])
+        if logs:
+            story.append(Spacer(1, 4*mm))
+            story.append(self._hr())
+            story.append(Paragraph("5C — Scan Log (last 60 entries)", self.styles['RSSubH']))
+            story.append(Paragraph("Truncated audit trail.", self.styles['RSBodySm']))
+            story.append(Spacer(1, 2*mm))
+            lrows = [['Time','Level','Message']]
+            for e in logs[-60:]:
+                t = e.get('time','')
+                l = (e.get('level') or 'info').upper()
+                m = (e.get('message') or '')[:120]
+                lv_c = {'ERROR':'#dc2626','WARNING':'#d97706','SUCCESS':'#16a34a'}.get(l,'#52525b')
+                lrows.append([
+                    Paragraph(t, self.styles['RSMono']),
+                    Paragraph(f"<font color='{lv_c}'>{l}</font>", self.styles['RSBodySm']),
+                    Paragraph(m, self.styles['RSMono']),
+                ])
+            lt = Table(lrows, colWidths=[18*mm, 20*mm, 132*mm])
+            lt.setStyle(TableStyle([
+                ('BACKGROUND',    (0,0),(-1,0), ZINC_800),
+                ('TEXTCOLOR',     (0,0),(-1,0), WHITE),
+                ('FONTNAME',      (0,0),(-1,0), 'Helvetica-Bold'),
+                ('FONTSIZE',      (0,0),(-1,-1), 7),
+                ('TOPPADDING',    (0,0),(-1,-1), 2),
+                ('BOTTOMPADDING', (0,0),(-1,-1), 2),
+                ('LEFTPADDING',   (0,0),(-1,-1), 4),
+                ('GRID',          (0,0),(-1,-1), 0.2, ZINC_200),
+                ('ROWBACKGROUNDS',(0,1),(-1,-1), [WHITE, ZINC_100]),
+                ('VALIGN',        (0,0),(-1,-1), 'TOP'),
+            ]))
+            story.append(lt)
+
+        # 5D — Disclaimer
+        story.append(Spacer(1, 4*mm))
+        story.append(self._hr())
+        story.append(Paragraph("5D — Disclaimer & Scope", self.styles['RSSubH']))
+        story.append(Paragraph(
+            "This automated security assessment provides a point-in-time snapshot of potential "
+            "vulnerabilities and security issues. RedShield Cyber makes no warranties regarding "
+            "completeness or accuracy. Results should be supplemented with manual security testing, "
+            "code review, and authenticated scanning. The absence of a finding does not guarantee "
+            "the absence of a vulnerability.",
+            self.styles['RSBody']))
+        story.append(Spacer(1, 3*mm))
+        story.append(Paragraph(
+            f"(c) {datetime.utcnow().year} RedShield Cyber  |  contact@redshieldcyber.com  |  "
+            f"Report generated: {self.results.get('scan_date','N/A')}",
+            self.styles['RSRight']))
+
+    # ── Entry point ────────────────────────────────────────────────────────────
+
+    def generate(self) -> bool:
         try:
-            # Ensure output directory exists
             os.makedirs(os.path.dirname(self.output_path), exist_ok=True)
-            
-            # Create PDF document
             doc = SimpleDocTemplate(
                 self.output_path,
-                pagesize=letter,
-                rightMargin=72,
-                leftMargin=72,
-                topMargin=72,
-                bottomMargin=18
+                pagesize=A4,
+                rightMargin=20*mm, leftMargin=20*mm,
+                topMargin=15*mm,   bottomMargin=15*mm,
+                title="RedShield Cyber Security Report",
+                author="RedShield Cyber",
             )
-            
             story = []
-            
-            # Build report sections
-            self._create_header(story)
-            self._create_executive_summary(story)
-            self._create_findings_section(story)
-            self._create_scan_methodology(story)
-            self._create_recommendations(story)
-            self._create_footer_section(story)
-            
-            # Build PDF
-            doc.build(story)
-            
-            print(f"[✓] PDF report generated: {self.output_path}")
+            self._cover_page(story)
+            self._section_1_summary(story)
+            self._section_2_attack_surface(story)
+            self._section_3_critical_findings(story)
+            self._section_4_top_fixes(story)
+            self._section_5_appendix(story)
+            doc.build(story, onFirstPage=self._on_page, onLaterPages=self._on_page)
+            print(f"[OK] PDF generated: {self.output_path}")
             return True
-            
         except Exception as e:
-            print(f"[!] PDF Generation Error: {e}")
             import traceback
+            print(f"[ERR] PDF generation failed: {e}")
             traceback.print_exc()
             return False
