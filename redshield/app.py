@@ -59,10 +59,10 @@ _is_prod = os.getenv('FLASK_ENV') == 'production'
 _csp = {
     'default-src': ["'self'"],
     'script-src':  ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com", "https://js.stripe.com", "https://embed.tawk.to", "https://*.tawk.to", "https://static.cloudflareinsights.com"],
-    'style-src':   ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    'style-src':   ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://embed.tawk.to", "https://*.tawk.to"],
     'font-src':    ["'self'", "https://fonts.gstatic.com"],
-    'img-src':     ["'self'", "data:"],
-    'connect-src': ["'self'", "https://api.stripe.com"],
+    'img-src':     ["'self'", "data:", "https://*.tawk.to"],
+    'connect-src': ["'self'", "https://api.stripe.com", "https://*.tawk.to", "wss://*.tawk.to", "https://va.tawk.to"],
     'frame-src':   ["'self'", "https://js.stripe.com", "https://hooks.stripe.com"],
 }
 Talisman(
