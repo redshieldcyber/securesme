@@ -58,7 +58,7 @@ CORS(app, origins=[_allowed_origin], supports_credentials=True)
 _is_prod = os.getenv('FLASK_ENV') == 'production'
 _csp = {
     'default-src': ["'self'"],
-    'script-src':  ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com", "https://js.stripe.com"],
+    'script-src':  ["'self'", "'unsafe-inline'", "https://cdn.tailwindcss.com", "https://js.stripe.com", "https://embed.tawk.to", "https://*.tawk.to", "https://static.cloudflareinsights.com"],
     'style-src':   ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
     'font-src':    ["'self'", "https://fonts.gstatic.com"],
     'img-src':     ["'self'", "data:"],
