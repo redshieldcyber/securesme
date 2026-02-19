@@ -105,6 +105,30 @@ _REMEDIATION = {
         'Enable server-side encryption and audit logging (CloudTrail/Stackdriver). '
         'Rotate any exposed access keys immediately.'
     ),
+    'Email Security': (
+        'Configure SPF with hardfail (-all), not softfail (~all). '
+        'Add DMARC with p=quarantine or p=reject. '
+        'Configure DKIM signing with your mail provider. '
+        'Test at mail-tester.com and mxtoolbox.com/deliverability.'
+    ),
+    'DNS Security': (
+        'Enable DNSSEC at your domain registrar to prevent DNS cache poisoning. '
+        'Add CAA records to restrict which Certificate Authorities can issue certs. '
+        'Disable zone transfers (AXFR) or restrict to trusted IPs. '
+        'Monitor for subdomain changes using DNS monitoring tools.'
+    ),
+    'SPF': (
+        'Update your SPF record terminator from ~all to -all for strict enforcement. '
+        'Ensure SPF does not exceed 10 DNS lookups (flatten if needed). '
+        'Remove deprecated ptr: mechanism. '
+        'Test at mxtoolbox.com/spf.aspx'
+    ),
+    'DMARC': (
+        'Add DMARC record at _dmarc.yourdomain.com: v=DMARC1; p=reject; rua=mailto:dmarc@yourdomain.com '
+        'Start with p=none for monitoring, then escalate to p=quarantine or p=reject. '
+        'Configure aggregate (rua) and forensic (ruf) reporting. '
+        'Monitor DMARC reports weekly to catch delivery issues.'
+    ),
 }
 
 _KEYWORD_REMEDIATION = {
@@ -126,6 +150,13 @@ _KEYWORD_REMEDIATION = {
     'clickjacking':      'Add X-Frame-Options: DENY and a frame-ancestors CSP directive.',
     'header':            'Add the missing security header in the web-server or application configuration. Verify at securityheaders.com.',
     'default':           'Change all default passwords before exposing this service publicly.',
+    'spf':               'Update SPF record to use hardfail (-all). Ensure under 10 DNS lookups.',
+    'dmarc':             'Add DMARC policy at _dmarc.yourdomain.com with p=quarantine or p=reject.',
+    'dkim':              'Configure DKIM signing with your email provider. Test with mail-tester.com.',
+    'dnssec':            'Enable DNSSEC at your domain registrar to prevent DNS spoofing attacks.',
+    'zone transfer':     'Disable AXFR zone transfers or restrict to trusted secondary nameservers only.',
+    'subdomain takeover':'Remove dangling CNAME or reclaim the target service immediately.',
+    'mx record':         'Fix unresolvable MX hosts. Add backup MX for redundancy.',
 }
 
 
@@ -262,8 +293,9 @@ class VulnerabilityReportGenerator:
         )]], colWidths=[170*mm])
         hdr.setStyle(TableStyle([
             ('BACKGROUND',    (0,0),(-1,-1), ZINC_900),
-            ('TOPPADDING',    (0,0),(-1,-1), 28),
-            ('BOTTOMPADDING', (0,0),(-1,-1), 12),
+            ('TOPPADDING',    (0,0),(-1,-1), 20),
+            ('BOTTOMPADDING', (0,0),(-1,-1), 20),
+            ('VALIGN',        (0,0),(-1,-1), 'MIDDLE'),
         ]))
         story.append(hdr)
         story.append(Spacer(1, 8*mm))
@@ -697,6 +729,170 @@ class VulnerabilityReportGenerator:
 
     # ── Section 5: Appendix ───────────────────────────────────────────────────
 
+    def _section_2a_dns_email(self, story):
+        """Section 2a: DNS & Email Security (paid tier only)"""
+        dns_result = self.results.get('dns_result', {})
+        
+        if not dns_result or not dns_result.get('findings'):
+            return  # Skip this section if no DNS data
+        
+        self._section_title(story, '2a', 'DNS & Email Security')
+        story.append(Spacer(1, 2*mm))
+        
+        email_sec = dns_result.get('email_security', {})
+        dns_sec = dns_result.get('dns_security', {})
+        
+        # === Email Authentication Status ===
+        story.append(Paragraph("<b>Email Authentication</b>", self.styles['RSSubH']))
+        
+        auth_data = []
+        
+        # SPF
+        spf = email_sec.get('spf', {})
+        if spf and spf.get('record'):
+            enforcement = spf.get('enforcement', 'unknown').upper()
+            if enforcement == 'HARDFAIL':
+                status_html = '<font color="#16a34a">✓ HARDFAIL</font>'
+            elif enforcement == 'SOFTFAIL':
+                status_html = '<font color="#d97706">⚠ SOFTFAIL</font>'
+            else:
+                status_html = f'<font color="#ea580c">⚠ {enforcement}</font>'
+            auth_data.append(['SPF', Paragraph(status_html, self.styles['RSBodySm']), Paragraph(spf['record'], self.styles['RSMono'])])
+        else:
+            auth_data.append(['SPF', Paragraph('<font color="#dc2626">✗ MISSING</font>', self.styles['RSBodySm']), '—'])
+        
+        # DMARC
+        dmarc = email_sec.get('dmarc', {})
+        if dmarc and dmarc.get('policy'):
+            policy = dmarc['policy'].upper()
+            if policy == 'REJECT':
+                status_html = '<font color="#16a34a">✓ REJECT</font>'
+            elif policy == 'QUARANTINE':
+                status_html = '<font color="#d97706">⚠ QUARANTINE</font>'
+            elif policy == 'NONE':
+                status_html = '<font color="#ea580c">⚠ NONE</font>'
+            else:
+                status_html = f'<font color="#ea580c">⚠ {policy}</font>'
+            auth_data.append(['DMARC', Paragraph(status_html, self.styles['RSBodySm']), Paragraph(dmarc.get('record', ''), self.styles['RSMono'])])
+        else:
+            auth_data.append(['DMARC', Paragraph('<font color="#dc2626">✗ MISSING</font>', self.styles['RSBodySm']), '—'])
+        
+        # DKIM
+        dkim_selectors = email_sec.get('dkim_selectors', [])
+        if dkim_selectors:
+            status_html = f'<font color="#16a34a">✓ {len(dkim_selectors)} selector(s)</font>'
+            selectors_text = ', '.join(dkim_selectors)
+            auth_data.append(['DKIM', Paragraph(status_html, self.styles['RSBodySm']), Paragraph(selectors_text, self.styles['RSBodySm'])])
+        else:
+            auth_data.append(['DKIM', Paragraph('<font color="#71717a">? UNKNOWN</font>', self.styles['RSBodySm']), '—'])
+        
+        # Build table
+        auth_table = Table(
+            [[Paragraph('<b>Protocol</b>', self.styles['RSBodySm']),
+              Paragraph('<b>Status</b>', self.styles['RSBodySm']),
+              Paragraph('<b>Record</b>', self.styles['RSBodySm'])]] + auth_data,
+            colWidths=[40*mm, 35*mm, 95*mm]
+        )
+        auth_table.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), ZINC_100),
+            ('GRID', (0,0), (-1,-1), 0.5, ZINC_200),
+            ('VALIGN', (0,0), (-1,-1), 'TOP'),
+            ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,0), (-1,-1), 8),
+        ]))
+        story.append(auth_table)
+        story.append(Spacer(1, 4*mm))
+        
+        # === MX Records ===
+        mx_records = email_sec.get('mx_records', [])
+        if mx_records:
+            story.append(Paragraph("<b>Mail Servers (MX Records)</b>", self.styles['RSSubH']))
+            
+            mx_data = [[Paragraph('<b>Priority</b>', self.styles['RSBodySm']),
+                        Paragraph('<b>Hostname</b>', self.styles['RSBodySm'])]]
+            
+            for mx in mx_records[:5]:  # Limit to 5 MX records
+                mx_data.append([
+                    Paragraph(str(mx['priority']), self.styles['RSBody']),
+                    Paragraph(mx['host'], self.styles['RSMono'])
+                ])
+            
+            mx_table = Table(mx_data, colWidths=[30*mm, 140*mm])
+            mx_table.setStyle(TableStyle([
+                ('BACKGROUND', (0,0), (-1,0), ZINC_100),
+                ('GRID', (0,0), (-1,-1), 0.5, ZINC_200),
+                ('VALIGN', (0,0), (-1,-1), 'TOP'),
+                ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0,0), (-1,-1), 8),
+            ]))
+            story.append(mx_table)
+            story.append(Spacer(1, 4*mm))
+        
+        # === DNS Security ===
+        story.append(Paragraph("<b>DNS Security</b>", self.styles['RSSubH']))
+        
+        dns_data = []
+        
+        # DNSSEC
+        dnssec = dns_sec.get('dnssec', False)
+        dns_data.append([
+            'DNSSEC',
+            Paragraph('<font color="#16a34a">✓ ENABLED</font>' if dnssec else '<font color="#d97706">⚠ DISABLED</font>', self.styles['RSBodySm'])
+        ])
+        
+        # CAA
+        caa_records = dns_sec.get('caa', [])
+        if caa_records:
+            dns_data.append([
+                'CAA Records',
+                Paragraph(f'<font color="#16a34a">✓ {len(caa_records)} configured</font>', self.styles['RSBodySm'])
+            ])
+        else:
+            dns_data.append([
+                'CAA Records',
+                Paragraph('<font color="#d97706">⚠ NONE</font>', self.styles['RSBodySm'])
+            ])
+        
+        # Zone Transfer
+        zone_vuln = dns_sec.get('zone_transfer_vulnerable', False)
+        if zone_vuln:
+            dns_data.append([
+                'Zone Transfer (AXFR)',
+                Paragraph('<font color="#dc2626">✗ VULNERABLE</font>', self.styles['RSBodySm'])
+            ])
+        else:
+            dns_data.append([
+                'Zone Transfer (AXFR)',
+                Paragraph('<font color="#16a34a">✓ PROTECTED</font>', self.styles['RSBodySm'])
+            ])
+        
+        dns_table = Table(
+            [[Paragraph('<b>Check</b>', self.styles['RSBodySm']),
+              Paragraph('<b>Status</b>', self.styles['RSBodySm'])]] + dns_data,
+            colWidths=[80*mm, 90*mm]
+        )
+        dns_table.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), ZINC_100),
+            ('GRID', (0,0), (-1,-1), 0.5, ZINC_200),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,0), (-1,-1), 8),
+        ]))
+        story.append(dns_table)
+        story.append(Spacer(1, 4*mm))
+        
+        # === DNS/Email Findings Summary ===
+        dns_findings = [f for f in dns_result.get('findings', []) 
+                       if f.get('severity', '').upper() in ('CRITICAL', 'HIGH')]
+        
+        if dns_findings:
+            story.append(Paragraph(
+                f"<b>Critical DNS/Email Findings:</b> {len(dns_findings)} issue(s) require immediate attention",
+                self.styles['RSBody']
+            ))
+            story.append(Spacer(1, 2*mm))
+
+
     def _section_5_appendix(self, story):
         self._section_title(story, '05', 'Appendix')
         findings = self.results.get('findings', [])
@@ -731,9 +927,13 @@ class VulnerabilityReportGenerator:
         story.append(Spacer(1, 2*mm))
 
         tool_rows = [['Tool','Purpose','Status']]
+        
+        # Check if asset discovery was attempted (paid scan) - look for assets key, not just length
+        asset_discovery_ran = 'assets' in self.results and self.results.get('plan') in ('starter', 'business', 'compliance')
+        
         for name, purpose, ran in [
-            ('subfinder', 'Subdomain enumeration (passive DNS)', bool(assets)),
-            ('httpx',     'Live host probing, tech detection',   bool(assets)),
+            ('subfinder', 'Subdomain enumeration (passive DNS)', asset_discovery_ran),
+            ('httpx',     'Live host probing, tech detection',   asset_discovery_ran),
             ('nmap',      'Port scanning & service detection',   tools_fnd.get('nmap', False)),
             ('nuclei',    'Template-based vulnerability scan',   tools_fnd.get('nuclei', False)),
         ]:
@@ -847,6 +1047,7 @@ class VulnerabilityReportGenerator:
             self._cover_page(story)
             self._section_1_summary(story)
             self._section_2_attack_surface(story)
+            self._section_2a_dns_email(story)
             self._section_3_critical_findings(story)
             self._section_4_top_fixes(story)
             self._section_5_appendix(story)

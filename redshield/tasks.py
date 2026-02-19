@@ -2,7 +2,7 @@
 RedShield Cyber — Celery Background Tasks
 Two scan pipelines:
   free  → nmap (basic) + nuclei (4 categories)              → FreeReportGenerator
-  paid  → subfinder + httpx + SSL + nmap + nuclei (17 cats) → VulnerabilityReportGenerator
+  paid  → subfinder + httpx + SSL + DNS + nmap + nuclei (17 cats) → VulnerabilityReportGenerator
   paid plans: starter | business | compliance
 """
 
@@ -11,7 +11,7 @@ import sqlite3
 import json
 from datetime import datetime
 from celery import Celery
-from scanner import RedShieldScanner, AssetDiscovery, SSLAnalyzer
+from scanner import RedShieldScanner, AssetDiscovery, SSLAnalyzer, DNSAnalyzer
 from pdf_generator import VulnerabilityReportGenerator          # pro
 from pdf_generator_free import FreeReportGenerator             # free
 
@@ -79,7 +79,7 @@ def execute_security_scan(self, target, session_id=None, org_id=None,
     Plan-aware security scan pipeline.
 
     free: nmap + nuclei (basic templates) → FreeReportGenerator
-    paid: subfinder + httpx + ssl + nmap + nuclei (full+OWASP) → VulnerabilityReportGenerator
+    paid: subfinder + httpx + ssl + DNS + nmap + nuclei (full+OWASP) → VulnerabilityReportGenerator
     paid = starter | business | compliance
     """
     is_paid = plan in PAID_PLANS
@@ -94,7 +94,7 @@ def execute_security_scan(self, target, session_id=None, org_id=None,
                 'progress': pct, 'status': msg, 'logs': logs
             })
 
-        # ── Extract domain ────────────────────────────────────────────────────
+        # ── Extract domain ──────────────────────────────────────────────────
         from urllib.parse import urlparse
         parsed = urlparse(target if '://' in target else f'http://{target}')
         domain = parsed.hostname or target
@@ -106,6 +106,7 @@ def execute_security_scan(self, target, session_id=None, org_id=None,
         # ====================================================================
         assets     = []
         ssl_result = {}
+        dns_result = {}
 
         if is_paid:
             # -- Subfinder + httpx --
@@ -123,14 +124,23 @@ def execute_security_scan(self, target, session_id=None, org_id=None,
             progress(25, 'Analysing SSL/TLS certificate…', [])
             try:
                 ssl_result = SSLAnalyzer(domain).analyse()
-                progress(30, 'SSL analysis complete', [])
+                progress(28, 'SSL analysis complete', [])
             except Exception as e:
                 print(f'[WARNING] SSL analysis failed: {e}')
+
+            # -- DNS & MX analysis --
+            progress(28, 'Analysing DNS & email security…', [])
+            try:
+                dns_result = DNSAnalyzer(domain).analyse()
+                progress(32, 'DNS analysis complete', [])
+            except Exception as e:
+                dns_result = {}
+                print(f'[WARNING] DNS analysis failed: {e}')
 
         # ====================================================================
         # PHASE 2 — nmap + nuclei (template set depends on plan)
         # ====================================================================
-        start_pct = 32 if is_paid else 5
+        start_pct = 35 if is_paid else 5
         templates  = PAID_TEMPLATES if is_paid else FREE_TEMPLATES
 
         scanner = RedShieldScanner(
@@ -148,12 +158,26 @@ def execute_security_scan(self, target, session_id=None, org_id=None,
                 'logs':   results.get('logs', [])
             }
 
-        # Attach pro-only data to results
-        results['plan']    = plan
-        results['assets'] = assets
-        results['ssl_result'] = ssl_result
+        # ====================================================================
+        # MERGE DNS FINDINGS INTO MAIN FINDINGS ARRAY
+        # This ensures DNS/email findings appear in the PDF report
+        # ====================================================================
+        if dns_result and dns_result.get('findings'):
+            nuclei_findings = results.get('findings', [])
+            dns_findings = dns_result['findings']
+            
+            # Combine both arrays
+            results['findings'] = nuclei_findings + dns_findings
+            
+            print(f'[INFO] Merged {len(dns_findings)} DNS findings into report')
 
-        # ── Risk level ────────────────────────────────────────────────────────
+        # Attach pro-only data to results
+        results['plan']       = plan
+        results['assets']     = assets
+        results['ssl_result'] = ssl_result
+        results['dns_result'] = dns_result
+
+        # ── Risk level ──────────────────────────────────────────────────────
         score = results.get('risk_score', 0)
         level = (
             'CRITICAL' if score >= 75 else

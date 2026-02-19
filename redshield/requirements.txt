@@ -13,3 +13,4 @@ markupsafe
 email-validator
 werkzeug
 stripe
+dnspython
