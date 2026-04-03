@@ -308,9 +308,6 @@ server {
     listen 443 ssl;
     server_name ${DOMAIN} www.${DOMAIN};
 
-    ssl_certificate /etc/ssl/certs/cloudflare.crt;
-    ssl_certificate_key /etc/ssl/private/cloudflare.key;
-
     client_max_body_size 10M;
 
     # Security headers (non-CSP only)
