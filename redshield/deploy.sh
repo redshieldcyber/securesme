@@ -305,7 +305,7 @@ sudo tee /etc/nginx/sites-available/redshield > /dev/null <<NGINX
 server {
     listen 80;
     listen [::]:80;
-    listen 443 ssl;
+    
     server_name ${DOMAIN} www.${DOMAIN};
 
     client_max_body_size 10M;
