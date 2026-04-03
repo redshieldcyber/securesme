@@ -73,6 +73,11 @@
 
     <div class="flex items-center gap-3">
       <span class="hidden md:block text-zinc-500 text-sm mono">{{ user.email }}</span>
+      {% if is_paid and plan == 'compliance' %}
+        <a href="/compliance/" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600/20 text-blue-400 border border-blue-600/30 hover:bg-blue-600 hover:text-white transition-colors">
+          CBN Compliance
+        </a>
+      {% endif %}
       {% if is_paid %}
         <a href="/billing"
            class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-600/20 text-green-400 border border-green-600/30 hover:bg-green-600 hover:text-white transition-colors">

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Incidents — RedShield Compliance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>body{font-family:'IBM Plex Sans',sans-serif;} .mono{font-family:'IBM Plex Mono',monospace;}</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+  <a href="/dashboard" class="flex items-center gap-2">
+    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">RS</span></div>
+    <span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span>
+  </a>
+  <a href="/compliance/" class="text-sm text-zinc-400 hover:text-white">← Compliance</a>
+</nav>
+
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold">Incident Register</h1>
+      <p class="text-zinc-400 text-sm mt-0.5">CBN Appendix VII — material incidents require 24h CBN notification</p>
+    </div>
+    <a href="/compliance/incidents/new" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">+ Report Incident</a>
+  </div>
+
+  <!-- CBN 24h warning -->
+  {% set overdue = incidents | selectattr('cbn_status', 'eq', 'overdue') | list %}
+  {% if overdue %}
+  <div class="mb-5 p-4 rounded-lg bg-red-900/40 border border-red-600 flex items-center gap-3">
+    <span class="text-red-400 text-xl">⚠</span>
+    <div>
+      <span class="font-bold text-red-300">{{ overdue | length }} incident(s) overdue for CBN notification.</span>
+      <span class="text-red-400 text-sm ml-2">CBN must be notified within 24 hours of detection per the Framework.</span>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if incidents %}
+  <div class="space-y-3">
+    {% for inc in incidents %}
+    <div class="rounded-xl border {% if inc.cbn_status == 'overdue' %}border-red-700{% else %}border-zinc-800{% endif %} bg-zinc-900 p-5">
+      <div class="flex items-start gap-4">
+        <div class="flex-shrink-0">
+          <span class="text-xs px-2 py-1 rounded font-bold
+            {% if inc.severity == 'critical' %}bg-red-900/50 text-red-400 border border-red-800
+            {% elif inc.severity == 'high' %}bg-orange-900/50 text-orange-400 border border-orange-800
+            {% elif inc.severity == 'medium' %}bg-amber-900/50 text-amber-400 border border-amber-800
+            {% else %}bg-zinc-800 text-zinc-400 border border-zinc-700{% endif %}">
+            {{ inc.severity | upper }}
+          </span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-semibold text-white">{{ inc.title }}</span>
+            <span class="mono text-xs text-zinc-500">{{ inc.incident_ref }}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">{{ inc.incident_type | replace('_',' ') }}</span>
+          </div>
+          <p class="text-sm text-zinc-400 mt-1 line-clamp-2">{{ inc.description }}</p>
+          <div class="flex gap-4 mt-2 text-xs text-zinc-500 flex-wrap">
+            <span>Detected: <span class="text-zinc-300">{{ inc.detected_at[:16] }}</span></span>
+            {% if inc.cbn_reported_at %}
+            <span class="text-green-400">✓ CBN Notified {{ inc.cbn_reported_at[:16] }}</span>
+            {% elif inc.cbn_status == 'overdue' %}
+            <span class="text-red-400 font-semibold">⚠ CBN Notification Overdue</span>
+            {% else %}
+            <span class="text-amber-400">⏳ CBN Notification Pending (&lt;24h)</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="flex-shrink-0">
+          <span class="text-xs px-2 py-0.5 rounded border
+            {% if inc.status == 'resolved' %}border-green-700 text-green-400
+            {% elif inc.status == 'contained' %}border-blue-700 text-blue-400
+            {% elif inc.status == 'cbn_reported' %}border-purple-700 text-purple-400
+            {% else %}border-red-700 text-red-400{% endif %}">
+            {{ inc.status | replace('_',' ') | upper }}
+          </span>
+        </div>
+      </div>
+
+      <!-- CBN notification form if not yet reported -->
+      {% if not inc.cbn_reported_at %}
+      <form method="POST" action="/compliance/incidents/{{ inc.id }}/update"
+            class="mt-4 pt-4 border-t border-zinc-800 flex gap-3 items-end flex-wrap">
+        <div class="flex-1 min-w-40">
+          <label class="text-xs text-zinc-500 block mb-1">CBN Report Ref</label>
+          <input type="text" name="cbn_report_ref" placeholder="CBN-YYYY-XXX" class="w-full px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded text-sm text-white outline-none focus:border-red-500"/>
+        </div>
+        <input type="hidden" name="cbn_reported_at" value="{{ now().strftime('%Y-%m-%d %H:%M:%S') if now is defined else '' }}"/>
+        <input type="hidden" name="status" value="cbn_reported"/>
+        <input type="hidden" name="lessons_learned" value="{{ inc.lessons_learned or '' }}"/>
+        <button type="submit" onclick="document.querySelector('input[name=cbn_reported_at]',this.form).value=new Date().toISOString().slice(0,19).replace('T',' ')"
+                class="px-4 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold transition-colors">
+          Mark CBN Notified
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-12 text-center">
+    <div class="text-4xl mb-3">🛡️</div>
+    <h3 class="font-semibold text-zinc-300 mb-1">No incidents recorded</h3>
+    <p class="text-zinc-500 text-sm mb-4">Log cybersecurity incidents here for CBN compliance and audit trail.</p>
+    <a href="/compliance/incidents/new" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">Report Incident</a>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>

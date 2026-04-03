@@ -25,8 +25,11 @@ from werkzeug.security import check_password_hash
 from markupsafe import escape
 from celery import Celery
 
+from compliance_routes import compliance_bp
+
 from validators import validate_scan_target, validate_filename, ValidationError
 import stripe
+
 
 # Stripe config
 stripe.api_key            = os.getenv('STRIPE_SECRET_KEY', '')
@@ -72,6 +75,8 @@ Talisman(
     strict_transport_security=_is_prod,
     frame_options='DENY',
 )
+
+app.register_blueprint(compliance_bp)
 
 # ── Paths ────────────────────────────────────────────────────────────────────
 BASE_DIR    = os.path.dirname(os.path.abspath(__file__))

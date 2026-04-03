@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Compliance — RedShield Cyber</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>body{font-family:'IBM Plex Sans',sans-serif;} .mono{font-family:'IBM Plex Mono',monospace;}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+    .fade-up{animation:fadeUp .4s ease both;}
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+
+<!-- Nav -->
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between sticky top-0 bg-zinc-950 z-40">
+  <a href="/dashboard" class="flex items-center gap-2">
+    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
+      <span class="text-white font-bold text-xs">RS</span>
+    </div>
+    <span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span>
+  </a>
+  <div class="flex items-center gap-3">
+    <span class="px-2 py-1 rounded-full text-xs font-bold bg-green-600/20 text-green-400 border border-green-600/30">COMPLIANCE READY</span>
+    <a href="/dashboard" class="text-sm text-zinc-400 hover:text-white transition-colors">← Dashboard</a>
+    <a href="/logout" class="text-sm text-zinc-500 hover:text-white transition-colors">Logout</a>
+  </div>
+</nav>
+
+<!-- Compliance sub-nav -->
+<div class="border-b border-zinc-800 bg-zinc-900/50 px-6">
+  <div class="max-w-7xl mx-auto flex gap-1 overflow-x-auto">
+    {% set nav_items = [
+      ('/compliance/', 'Overview', '◈'),
+      ('/compliance/assessments', 'Assessments', '✓'),
+      ('/compliance/gaps', 'Gaps', '⚠'),
+      ('/compliance/incidents', 'Incidents', '🔴'),
+      ('/compliance/board-reports', 'Board Reports', '📊'),
+      ('/compliance/issc', 'ISSC Meetings', '👥'),
+      ('/compliance/cti', 'CTI Reports', '🛡'),
+      ('/compliance/third-parties', 'Third Parties', '🏢'),
+    ] %}
+    {% for href, label, icon in nav_items %}
+    <a href="{{ href }}" class="flex items-center gap-1.5 px-3 py-3 text-sm whitespace-nowrap border-b-2
+      {% if request.path == href %}border-red-500 text-white font-semibold{% else %}border-transparent text-zinc-400 hover:text-white{% endif %}
+      transition-colors">
+      <span class="text-xs">{{ icon }}</span>{{ label }}
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  <div class="mb-8 fade-up">
+    <h1 class="text-2xl font-bold text-white">CBN Cybersecurity Framework</h1>
+    <p class="text-zinc-400 text-sm mt-1">Compliance dashboard — {{ user.org_name }}</p>
+  </div>
+
+  <!-- Alert banners -->
+  {% if summary.overdue_incidents > 0 %}
+  <div class="mb-4 p-4 rounded-lg bg-red-900/40 border border-red-600 flex items-center gap-3 fade-up">
+    <span class="text-red-400 text-xl flex-shrink-0">⚠</span>
+    <div>
+      <span class="font-bold text-red-300">{{ summary.overdue_incidents }} incident(s) overdue for CBN notification.</span>
+      <span class="text-red-400 text-sm ml-2">CBN requires notification within 24 hours of detection.</span>
+    </div>
+    <a href="/compliance/incidents" class="ml-auto text-sm text-red-400 hover:text-red-300 font-semibold whitespace-nowrap">View →</a>
+  </div>
+  {% endif %}
+
+  {% if summary.issc_meeting_due %}
+  <div class="mb-4 p-4 rounded-lg bg-amber-900/30 border border-amber-600/50 flex items-center gap-3 fade-up">
+    <span class="text-amber-400 text-xl flex-shrink-0">📅</span>
+    <span class="text-amber-300 font-semibold">ISSC quarterly meeting is due.</span>
+    <a href="/compliance/issc/new" class="ml-auto text-sm text-amber-400 hover:text-amber-300 font-semibold whitespace-nowrap">Schedule →</a>
+  </div>
+  {% endif %}
+
+  <!-- Score hero -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-8">
+    <div class="lg:col-span-2 rounded-xl border border-zinc-800 bg-zinc-900 p-6 fade-up">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <div class="text-xs text-zinc-500 uppercase tracking-wider mb-1">Latest Compliance Score</div>
+          {% if summary.latest_assessment %}
+          <div class="text-5xl font-bold
+            {% if summary.latest_assessment.overall_score >= 80 %}text-green-400
+            {% elif summary.latest_assessment.overall_score >= 50 %}text-amber-400
+            {% else %}text-red-400{% endif %}">
+            {{ summary.latest_assessment.overall_score | int }}%
+          </div>
+          <div class="text-zinc-400 text-sm mt-1">{{ summary.latest_assessment.name }}</div>
+          <div class="text-zinc-500 text-xs mt-0.5">Completed {{ summary.latest_assessment.completed_at[:10] if summary.latest_assessment.completed_at else '—' }}</div>
+          {% else %}
+          <div class="text-4xl font-bold text-zinc-600">—</div>
+          <div class="text-zinc-500 text-sm mt-1">No assessment completed yet</div>
+          {% endif %}
+        </div>
+        <a href="/compliance/assessments/new"
+           class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
+          + New Assessment
+        </a>
+      </div>
+      {% if summary.latest_assessment %}
+      <div class="w-full h-3 bg-zinc-800 rounded-full overflow-hidden">
+        <div class="h-full rounded-full transition-all
+          {% if summary.latest_assessment.overall_score >= 80 %}bg-green-500
+          {% elif summary.latest_assessment.overall_score >= 50 %}bg-amber-500
+          {% else %}bg-red-500{% endif %}"
+          style="width:{{ summary.latest_assessment.overall_score }}%"></div>
+      </div>
+      <div class="flex justify-between text-xs text-zinc-600 mt-1">
+        <span>0%</span><span>Non-Compliant &lt;50%</span><span>Partial 50–79%</span><span>100%</span>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="space-y-3 fade-up" style="animation-delay:.05s">
+      <!-- Open gaps -->
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-zinc-500 uppercase tracking-wider">Open Gaps</div>
+          <div class="text-2xl font-bold {% if summary.total_open_gaps > 0 %}text-amber-400{% else %}text-green-400{% endif %}">
+            {{ summary.total_open_gaps }}
+          </div>
+        </div>
+        <a href="/compliance/gaps" class="text-sm text-zinc-400 hover:text-white">View →</a>
+      </div>
+      <!-- CTI status -->
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-zinc-500 uppercase tracking-wider">CTI This Month</div>
+          <div class="text-sm font-semibold mt-0.5
+            {% if summary.cti_this_month and summary.cti_this_month.submitted_to_cbn %}text-green-400
+            {% elif summary.cti_this_month %}text-amber-400
+            {% else %}text-red-400{% endif %}">
+            {% if summary.cti_this_month and summary.cti_this_month.submitted_to_cbn %}Submitted ✓
+            {% elif summary.cti_this_month %}Draft (not sent)
+            {% else %}Not started{% endif %}
+          </div>
+        </div>
+        <a href="/compliance/cti" class="text-sm text-zinc-400 hover:text-white">View →</a>
+      </div>
+      <!-- Board reports -->
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-zinc-500 uppercase tracking-wider">Board Reports</div>
+          <div class="text-2xl font-bold text-zinc-300">{{ summary.board_reports_count }}</div>
+        </div>
+        <a href="/compliance/board-reports" class="text-sm text-zinc-400 hover:text-white">View →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick actions grid -->
+  <h2 class="text-base font-semibold text-zinc-300 mb-4 fade-up">Quick Actions</h2>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+    {% for href, label, desc, color in [
+      ('/compliance/assessments/new', 'New Assessment', 'Start CBN self-assessment', 'red'),
+      ('/compliance/incidents/new', 'Report Incident', 'Log & notify CBN within 24h', 'orange'),
+      ('/compliance/issc/new', 'ISSC Meeting', 'Record quarterly meeting', 'blue'),
+      ('/compliance/cti/new', 'CTI Report', 'Submit monthly threat report', 'purple'),
+    ] %}
+    <a href="{{ href }}" class="rounded-xl border border-zinc-700 hover:border-zinc-500 bg-zinc-900 hover:bg-zinc-800 p-4 transition-all fade-up">
+      <div class="text-sm font-semibold text-white mb-1">{{ label }}</div>
+      <div class="text-xs text-zinc-500">{{ desc }}</div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- CBN Framework coverage -->
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 fade-up">
+    <h2 class="text-base font-semibold text-white mb-4">CBN Framework Coverage</h2>
+    {% if summary.latest_assessment %}
+      <p class="text-xs text-zinc-500 mb-3">Based on latest assessment: <span class="text-zinc-300">{{ summary.latest_assessment.name }}</span></p>
+    {% else %}
+      <p class="text-zinc-500 text-sm">Complete an assessment to see per-section scores.</p>
+    {% endif %}
+    <div class="space-y-2.5">
+      {% for section_code, label in [
+        ('1.0','Governance, Risk & Compliance'),
+        ('2.0','Risk Management'),
+        ('3.0','Cyber Resilience'),
+        ('4.0','Emerging Technology'),
+        ('5.0','Metrics & Reporting'),
+        ('6.0','Regulatory Compliance'),
+        ('7.0','Enforcement & Sanctions'),
+      ] %}
+      <div class="flex items-center gap-3">
+        <div class="w-8 text-xs text-zinc-500 mono flex-shrink-0">{{ section_code }}</div>
+        <div class="text-sm text-zinc-300 w-48 flex-shrink-0">{{ label }}</div>
+        <div class="flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden">
+          <div class="h-full bg-zinc-600 rounded-full" style="width:0%" id="bar-{{ section_code | replace('.','') }}"></div>
+        </div>
+        <div class="text-xs text-zinc-500 w-10 text-right" id="pct-{{ section_code | replace('.','') }}">—</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+{% if summary.latest_assessment %}
+<script>
+  fetch('/compliance/assessments/{{ summary.latest_assessment.id }}/scores')
+    .then(r => r.json())
+    .then(data => {
+      const secs = data.sections || {};
+      Object.entries(secs).forEach(([code, info]) => {
+        const key = code.replace('.', '').replace('_','');
+        const bar = document.getElementById('bar-' + key);
+        const pct = document.getElementById('pct-' + key);
+        if (bar && pct) {
+          const score = info.score || 0;
+          bar.style.width = score + '%';
+          bar.className = bar.className.replace('bg-zinc-600',
+            score >= 80 ? 'bg-green-500' : score >= 50 ? 'bg-amber-500' : 'bg-red-500');
+          pct.textContent = Math.round(score) + '%';
+          pct.className = 'text-xs w-10 text-right ' +
+            (score >= 80 ? 'text-green-400' : score >= 50 ? 'text-amber-400' : 'text-red-400');
+        }
+      });
+    }).catch(() => {});
+</script>
+{% endif %}
+
+</body>
+</html>

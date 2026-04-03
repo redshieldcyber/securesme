@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>New CTI Report — RedShield Compliance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>body{font-family:'IBM Plex Sans',sans-serif;}
+  .input-field{width:100%;padding:.75rem 1rem;background:#18181b;border:1px solid #3f3f46;border-radius:.5rem;color:#fff;font-size:.875rem;outline:none;}
+  .input-field:focus{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.15);}
+  .input-field::placeholder{color:#52525b;}</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+  <a href="/dashboard" class="flex items-center gap-2"><div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">RS</span></div><span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span></a>
+  <a href="/compliance/cti" class="text-sm text-zinc-400 hover:text-white">← CTI Reports</a>
+</nav>
+<div class="max-w-2xl mx-auto px-4 py-10">
+  <div class="mb-2 p-3 rounded-lg bg-blue-900/30 border border-blue-600/40 text-blue-300 text-sm flex gap-2">
+    <span>ℹ</span><span>CBN Appendix II requires monthly CTI reports submitted by the <strong>5th of each month</strong>.</span>
+  </div>
+  <div class="mb-6 mt-5"><h1 class="text-2xl font-bold">New CTI Report</h1><p class="text-zinc-400 text-sm mt-1">Monthly Cyber Threat Intelligence report for CBN submission</p></div>
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+    <form method="POST" action="/compliance/cti/new" class="space-y-5">
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Report Month *</label>
+          <input type="month" name="report_month" required class="input-field" value="{{ this_month }}"/>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Report Title</label>
+          <input type="text" name="report_title" class="input-field" placeholder="Monthly CTI Report — {{ this_month }}"/>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Threat Summary *</label>
+        <textarea name="threat_summary" required rows="4" class="input-field resize-none"
+                  placeholder="Overview of significant cyber threats observed in the Nigerian banking sector this month…"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Threats Observed at Institution</label>
+        <textarea name="threats_observed" rows="3" class="input-field resize-none"
+                  placeholder="Specific threats, attack attempts, or anomalies detected at your institution…"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Indicators of Compromise (IOCs)</label>
+        <textarea name="iocs" rows="3" class="input-field resize-none"
+                  placeholder="IP addresses, domains, file hashes, email subjects observed…"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Recommendations</label>
+        <textarea name="recommendations" rows="3" class="input-field resize-none"
+                  placeholder="Recommended defensive actions for CBN and member institutions…"></textarea>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="submit" class="flex-1 py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold transition-colors">Save CTI Report →</button>
+        <a href="/compliance/cti" class="px-5 py-3 rounded-lg border border-zinc-700 text-zinc-300 font-semibold transition-colors text-sm hover:border-zinc-500">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{{ assessment.name }} — RedShield Compliance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    body{font-family:'IBM Plex Sans',sans-serif;}
+    .req-card{border-left:3px solid #3f3f46;transition:border-color .15s;}
+    .req-card.compliant{border-left-color:#16a34a;}
+    .req-card.partial{border-left-color:#d97706;}
+    .req-card.non_compliant{border-left-color:#dc2626;}
+    .req-card.not_applicable{border-left-color:#0891b2;}
+    .status-btn{padding:.35rem .75rem;border-radius:.375rem;font-size:.75rem;font-weight:600;border:1px solid transparent;cursor:pointer;transition:all .15s;}
+    .status-btn.active-compliant{background:#15803d;color:#fff;border-color:#15803d;}
+    .status-btn.active-partial{background:#b45309;color:#fff;border-color:#b45309;}
+    .status-btn.active-non_compliant{background:#b91c1c;color:#fff;border-color:#b91c1c;}
+    .status-btn.active-not_applicable{background:#0e7490;color:#fff;border-color:#0e7490;}
+    .status-btn:not([class*="active"]){background:#27272a;color:#a1a1aa;border-color:#3f3f46;}
+    .status-btn:not([class*="active"]):hover{background:#3f3f46;color:#fff;}
+    textarea.note-field{width:100%;padding:.5rem .75rem;background:#18181b;border:1px solid #3f3f46;border-radius:.375rem;color:#e4e4e7;font-size:.8125rem;resize:vertical;min-height:3rem;outline:none;}
+    textarea.note-field:focus{border-color:#dc2626;}
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+
+<!-- Sticky header -->
+<div class="sticky top-0 z-40 bg-zinc-950 border-b border-zinc-800">
+  <div class="px-4 py-3 flex items-center justify-between max-w-5xl mx-auto">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="/compliance/assessments" class="text-zinc-500 hover:text-white text-sm flex-shrink-0">← Back</a>
+      <span class="text-zinc-700">|</span>
+      <span class="font-semibold text-sm truncate">{{ assessment.name }}</span>
+    </div>
+    <div class="flex items-center gap-4 flex-shrink-0">
+      <!-- Progress -->
+      <div class="hidden sm:flex items-center gap-2">
+        <div class="w-32 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+          <div class="h-full bg-red-500 rounded-full transition-all" id="progress-bar"
+               style="width: {{ (answered / total * 100) | int }}%"></div>
+        </div>
+        <span class="text-xs text-zinc-400" id="progress-text">{{ answered }}/{{ total }}</span>
+      </div>
+      {% if assessment.status == 'in_progress' %}
+      <form method="POST" action="/compliance/assessments/{{ assessment.id }}/complete"
+            onsubmit="return confirm('Mark assessment as complete? You can still view the report afterwards.')">
+        <button type="submit"
+                class="px-4 py-1.5 rounded-lg bg-green-700 hover:bg-green-600 text-white text-sm font-semibold transition-colors">
+          Complete ✓
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="max-w-5xl mx-auto px-4 py-6">
+
+  <!-- Auto-save indicator -->
+  <div id="save-indicator" class="fixed bottom-4 right-4 px-3 py-1.5 rounded-lg bg-zinc-800 text-xs text-zinc-400 hidden z-50"></div>
+
+  <!-- Sections -->
+  {% for sd in section_data %}
+  <div class="mb-8" id="section-{{ sd.section.code | replace('.','') | replace('_','') }}">
+    <div class="flex items-center gap-3 mb-4 sticky top-14 z-30 bg-zinc-950 py-2 -mx-4 px-4">
+      <div class="w-px h-6 bg-red-600"></div>
+      <div>
+        <span class="text-xs text-red-500 font-semibold mono">{{ sd.section.code }}</span>
+        <h2 class="text-base font-bold text-white">{{ sd.section.title }}</h2>
+      </div>
+      <div class="ml-auto text-xs text-zinc-500" id="sec-{{ sd.section.code | replace('.','') | replace('_','') }}-progress">
+        {{ sd.requirements | selectattr('status', 'ne', 'not_assessed') | selectattr('status') | list | length }}/{{ sd.requirements | length }}
+      </div>
+    </div>
+
+    <div class="space-y-3">
+      {% for req in sd.requirements %}
+      <div class="req-card {{ req.status or 'not_assessed' }} rounded-xl bg-zinc-900 border border-zinc-800 p-4"
+           id="req-{{ req.id }}" data-req="{{ req.id }}" data-section="{{ sd.section.code | replace('.','') | replace('_','') }}">
+        <div class="flex items-start gap-3 mb-3">
+          <span class="mono text-xs text-zinc-500 flex-shrink-0 mt-0.5 w-16">{{ req.ref_code }}</span>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-start gap-2">
+              <span class="font-semibold text-sm text-white">{{ req.title }}</span>
+              {% if req.is_critical %}<span class="text-xs px-1.5 py-0.5 rounded bg-red-900/50 text-red-400 border border-red-800 flex-shrink-0">Critical</span>{% endif %}
+            </div>
+            {% if req.description %}
+            <p class="text-xs text-zinc-500 mt-1">{{ req.description }}</p>
+            {% endif %}
+            {% if req.guidance %}
+            <p class="text-xs text-zinc-600 mt-1 italic">💡 {{ req.guidance }}</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Status buttons -->
+        <div class="flex flex-wrap gap-2 mb-3">
+          {% for status, label in [('compliant','✓ Compliant'),('partial','~ Partial'),('non_compliant','✗ Non-Compliant'),('not_applicable','N/A')] %}
+          <button type="button"
+                  class="status-btn {% if req.status == status %}active-{{ status }}{% endif %}"
+                  onclick="setStatus({{ req.id }}, '{{ status }}', this)">
+            {{ label }}
+          </button>
+          {% endfor %}
+        </div>
+
+        <!-- Evidence / notes (collapsed by default unless filled) -->
+        <div class="{% if not req.evidence_note and not req.assessor_note %}hidden{% endif %} space-y-2" id="notes-{{ req.id }}">
+          <textarea class="note-field" placeholder="Evidence / document reference…"
+                    id="evidence-{{ req.id }}" onblur="saveNotes({{ req.id }})">{{ req.evidence_note or '' }}</textarea>
+          <textarea class="note-field" placeholder="Assessor note…"
+                    id="assessor-{{ req.id }}" onblur="saveNotes({{ req.id }})">{{ req.assessor_note or '' }}</textarea>
+        </div>
+        <button type="button" onclick="toggleNotes({{ req.id }})"
+                class="text-xs text-zinc-600 hover:text-zinc-400 mt-1 transition-colors" id="notes-toggle-{{ req.id }}">
+          {% if req.evidence_note or req.assessor_note %}Hide notes{% else %}+ Add evidence / notes{% endif %}
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Jump to section -->
+  <div class="fixed left-4 top-1/2 -translate-y-1/2 hidden xl:flex flex-col gap-1 z-30">
+    {% for sd in section_data %}
+    <a href="#section-{{ sd.section.code | replace('.','') | replace('_','') }}"
+       class="text-xs text-zinc-600 hover:text-zinc-300 transition-colors mono"
+       title="{{ sd.section.title }}">{{ sd.section.code }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+const assessmentId = {{ assessment.id }};
+let answered = {{ answered }};
+let total = {{ total }};
+
+function showSaved(msg) {
+  const el = document.getElementById('save-indicator');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._saveTimer);
+  window._saveTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+}
+
+function setStatus(reqId, status, btn) {
+  // Update UI immediately
+  const card = document.getElementById('req-' + reqId);
+  card.className = card.className.replace(/\b(compliant|partial|non_compliant|not_applicable|not_assessed)\b/, status);
+
+  // Update button states
+  card.querySelectorAll('.status-btn').forEach(b => {
+    ['compliant','partial','non_compliant','not_applicable'].forEach(s => {
+      b.classList.remove('active-' + s);
+    });
+  });
+  btn.classList.add('active-' + status);
+
+  // Update progress
+  updateProgress(card, status);
+
+  // Show notes area for non-compliant/partial
+  if (status === 'non_compliant' || status === 'partial') {
+    document.getElementById('notes-' + reqId).classList.remove('hidden');
+  }
+
+  // Save to server
+  saveResponse(reqId, status,
+    document.getElementById('evidence-' + reqId)?.value || '',
+    document.getElementById('assessor-' + reqId)?.value || '');
+}
+
+function updateProgress(card, status) {
+  const wasAnswered = !card.dataset.wasNotAssessed;
+  const isNowAnswered = status !== 'not_assessed';
+
+  if (!wasAnswered && isNowAnswered) {
+    answered++;
+    card.dataset.wasNotAssessed = '';
+  } else if (wasAnswered && !isNowAnswered) {
+    answered = Math.max(0, answered - 1);
+    card.dataset.wasNotAssessed = 'true';
+  }
+
+  const pct = total > 0 ? (answered / total * 100) : 0;
+  const bar = document.getElementById('progress-bar');
+  const txt = document.getElementById('progress-text');
+  if (bar) bar.style.width = pct + '%';
+  if (txt) txt.textContent = answered + '/' + total;
+}
+
+function toggleNotes(reqId) {
+  const div = document.getElementById('notes-' + reqId);
+  const btn = document.getElementById('notes-toggle-' + reqId);
+  const hidden = div.classList.toggle('hidden');
+  btn.textContent = hidden ? '+ Add evidence / notes' : 'Hide notes';
+}
+
+function saveNotes(reqId) {
+  const card = document.getElementById('req-' + reqId);
+  const currentStatus = Array.from(card.classList)
+    .find(c => ['compliant','partial','non_compliant','not_applicable','not_assessed'].includes(c)) || 'not_assessed';
+  saveResponse(reqId, currentStatus,
+    document.getElementById('evidence-' + reqId)?.value || '',
+    document.getElementById('assessor-' + reqId)?.value || '');
+}
+
+function saveResponse(reqId, status, evidenceNote, assessorNote) {
+  showSaved('Saving…');
+  fetch(`/compliance/assessments/${assessmentId}/respond`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      requirement_id: reqId,
+      status: status,
+      evidence_note: evidenceNote,
+      assessor_note: assessorNote,
+    })
+  })
+  .then(r => r.json())
+  .then(() => showSaved('Saved ✓'))
+  .catch(() => showSaved('Save failed'));
+}
+</script>
+</body>
+</html>

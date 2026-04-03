@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>New Board Report — RedShield Compliance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>body{font-family:'IBM Plex Sans',sans-serif;}
+  .input-field{width:100%;padding:.75rem 1rem;background:#18181b;border:1px solid #3f3f46;border-radius:.5rem;color:#fff;font-size:.875rem;outline:none;}
+  .input-field:focus{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.15);}
+  .input-field::placeholder{color:#52525b;}</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+  <a href="/dashboard" class="flex items-center gap-2"><div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">RS</span></div><span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span></a>
+  <a href="/compliance/board-reports" class="text-sm text-zinc-400 hover:text-white">← Board Reports</a>
+</nav>
+<div class="max-w-3xl mx-auto px-4 py-10">
+  <div class="mb-6"><h1 class="text-2xl font-bold">New Board Report</h1><p class="text-zinc-400 text-sm mt-1">CBN Section 1.1.viii — Quarterly cybersecurity briefing to board</p></div>
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+    <form method="POST" action="/compliance/board-reports/new" class="space-y-5">
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Quarter *</label>
+          <input type="text" name="quarter" required class="input-field" value="{{ suggested_quarter }}" placeholder="Q1 2025"/>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Report Title</label>
+          <input type="text" name="title" class="input-field" placeholder="Quarterly Board Cybersecurity Report"/>
+        </div>
+      </div>
+      {% for field, label, help in [
+        ('risk_assessment', 'a. Cyber Risk Assessment Update', 'Summary of current cyber risk posture vs. last quarter'),
+        ('security_initiatives', 'b. Security Initiatives Status', 'Ongoing and completed security projects'),
+        ('incidents_summary', 'c. Incidents, Losses & Recoveries', 'Summary of incidents, financial impact, recovery actions'),
+        ('vuln_summary', 'd. Vulnerability & Pen Test Results', 'Key findings from VA scans and penetration tests'),
+        ('risk_threshold', 'e. Risk Threshold Compliance', 'Status vs. board-approved risk appetite'),
+        ('cbn_recommendations', 'f. CBN Examiner Recommendations', 'Status of prior CBN exam findings/recommendations'),
+        ('ciso_narrative', 'CISO Executive Narrative', 'Overall security posture assessment and strategic priorities'),
+      ] %}
+      <div>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1">{{ label }}</label>
+        <p class="text-xs text-zinc-600 mb-1.5">{{ help }}</p>
+        <textarea name="{{ field }}" rows="3" class="input-field resize-none" placeholder="{{ help }}…"></textarea>
+      </div>
+      {% endfor %}
+      <div class="flex gap-3 pt-2">
+        <button type="submit" class="flex-1 py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold transition-colors">Save Report →</button>
+        <a href="/compliance/board-reports" class="px-5 py-3 rounded-lg border border-zinc-700 text-zinc-300 font-semibold transition-colors text-sm hover:border-zinc-500">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Board Reports — RedShield Compliance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>body{font-family:'IBM Plex Sans',sans-serif;}</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+  <a href="/dashboard" class="flex items-center gap-2"><div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">RS</span></div><span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span></a>
+  <a href="/compliance/" class="text-sm text-zinc-400 hover:text-white">← Compliance</a>
+</nav>
+<div class="max-w-6xl mx-auto px-4 py-8">
+  <div class="flex items-center justify-between mb-6">
+    <div><h1 class="text-2xl font-bold">Board Reports</h1><p class="text-zinc-400 text-sm mt-0.5">CBN Section 1.1.viii — Quarterly cybersecurity reports to the board</p></div>
+    <a href="/compliance/board-reports/new" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">+ New Report</a>
+  </div>
+  {% if reports %}
+  <div class="space-y-3">
+    {% for r in reports %}
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-5 flex items-start gap-4">
+      <div class="w-12 h-12 rounded-lg bg-zinc-800 flex items-center justify-center flex-shrink-0 text-2xl">📊</div>
+      <div class="flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-semibold text-white">{{ r.title }}</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-zinc-700 text-zinc-300">{{ r.quarter }}</span>
+          <span class="text-xs px-2 py-0.5 rounded-full border
+            {% if r.overall_status == 'approved' %}border-green-700 text-green-400{% elif r.overall_status == 'submitted' %}border-blue-700 text-blue-400{% else %}border-zinc-700 text-zinc-500{% endif %}">
+            {{ r.overall_status | upper }}
+          </span>
+        </div>
+        <p class="text-sm text-zinc-500 mt-1">Created {{ r.created_at[:10] }} by {{ r.created_by_email }}</p>
+        {% if r.ciso_narrative %}<p class="text-sm text-zinc-400 mt-1.5 line-clamp-2">{{ r.ciso_narrative[:200] }}</p>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-12 text-center">
+    <div class="text-4xl mb-3">📊</div>
+    <h3 class="font-semibold text-zinc-300 mb-1">No board reports yet</h3>
+    <p class="text-zinc-500 text-sm mb-4">CBN requires quarterly cybersecurity reports to your board (Section 1.1.viii).</p>
+    <a href="/compliance/board-reports/new" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">Create Report</a>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>
