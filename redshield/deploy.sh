@@ -305,7 +305,11 @@ sudo tee /etc/nginx/sites-available/redshield > /dev/null <<NGINX
 server {
     listen 80;
     listen [::]:80;
+    listen 443 ssl;
     server_name ${DOMAIN} www.${DOMAIN};
+
+    ssl_certificate /etc/ssl/certs/cloudflare.crt;
+    ssl_certificate_key /etc/ssl/private/cloudflare.key;
 
     client_max_body_size 10M;
 
