@@ -1,0 +1,27 @@
+<!-- Compliance Sub-Navigation — included in every compliance page -->
+<div class="border-b border-zinc-800 bg-zinc-900/50 px-6">
+  <div class="max-w-7xl mx-auto flex gap-1 overflow-x-auto">
+    {% set compliance_nav = [
+      ('/compliance/',          'Overview'),
+      ('/compliance/assessments', 'Assessments'),
+      ('/compliance/gaps',        'Gaps'),
+      ('/compliance/incidents',   'Incidents'),
+      ('/compliance/board-reports','Board Reports'),
+      ('/compliance/issc',        'ISSC Meetings'),
+      ('/compliance/cti',         'CTI Reports'),
+      ('/compliance/third-parties','Third Parties'),
+    ] %}
+    {% for href, label in compliance_nav %}
+    <a href="{{ href }}"
+       class="px-3 py-3 text-sm whitespace-nowrap border-b-2 transition-colors
+         {% if (href == '/compliance/' and request.path == '/compliance/')
+            or (href != '/compliance/' and request.path.startswith(href)) %}
+           border-red-500 text-white font-semibold
+         {% else %}
+           border-transparent text-zinc-400 hover:text-white
+         {% endif %}">
+      {{ label }}
+    </a>
+    {% endfor %}
+  </div>
+</div>

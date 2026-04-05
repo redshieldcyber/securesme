@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+
+{% block title %}Contact Leads — RedShield Super Admin{% endblock %}
+
+{% block extra_styles %}
+  @keyframes slideIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+  .slide-in { animation: slideIn .3s ease forwards; }
+  .status-new      { background:rgba(59,130,246,.15); color:#60a5fa; border-color:rgba(59,130,246,.3); }
+  .status-contacted { background:rgba(234,179,8,.15);  color:#facc15; border-color:rgba(234,179,8,.3); }
+  .status-converted { background:rgba(16,163,74,.15);  color:#4ade80; border-color:rgba(16,163,74,.3); }
+  .status-closed   { background:rgba(113,113,122,.2);  color:#a1a1aa; border-color:rgba(113,113,122,.35);}
+  .interest-starter    { background:rgba(59,130,246,.12); color:#93c5fd; }
+  .interest-business   { background:rgba(168,85,247,.12); color:#c084fc; }
+  .interest-compliance { background:rgba(16,163,74,.12);  color:#86efac; }
+  .input-f { width:100%; padding:.45rem .65rem; background:#18181b; border:1px solid #3f3f46; border-radius:.375rem; color:#fff; font-size:.8125rem; outline:none; font-family:inherit; }
+  .input-f:focus { border-color:#dc2626; }
+  tr.detail-row td { padding:0; }
+{% endblock %}
+
+{% block body %}
+
+{# ── Top nav ──────────────────────────────────────────────────────────── #}
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between sticky top-0 bg-zinc-950 z-40">
+  <a href="/" class="flex items-center gap-3">
+    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
+      <span class="text-white font-bold text-xs">RS</span>
+    </div>
+    <span class="font-bold text-white">RedShield<span class="text-red-500">Cyber</span></span>
+  </a>
+  <div class="flex items-center gap-3 text-sm">
+    <span class="text-xs font-bold px-2 py-0.5 rounded bg-red-600/20 text-red-400 border border-red-600/30">SUPER ADMIN</span>
+    <span class="text-zinc-700">|</span>
+    <a href="/superadmin" class="text-zinc-400 hover:text-white transition-colors">← Dashboard</a>
+    <span class="text-zinc-700">|</span>
+    <span class="text-zinc-500 mono text-xs">Session authenticated</span>
+  </div>
+</nav>
+
+{# ── Sub-nav tabs ─────────────────────────────────────────────────────── #}
+<div class="border-b border-zinc-800 bg-zinc-900/50 px-6">
+  <div class="max-w-7xl mx-auto flex gap-1">
+    <a href="/superadmin"
+       class="px-4 py-3 text-sm border-b-2 border-transparent text-zinc-400 hover:text-white transition-colors whitespace-nowrap">
+      Organisations
+    </a>
+    <a href="/admin/contacts"
+       class="px-4 py-3 text-sm border-b-2 border-red-500 text-white font-semibold whitespace-nowrap">
+      Contact Leads
+    </a>
+  </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  {# ── Stats row ──────────────────────────────────────────────────────── #}
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8 slide-in">
+    {% set total       = contacts | length %}
+    {% set new_leads   = contacts | selectattr('status', 'eq', 'new')       | list | length %}
+    {% set contacted   = contacts | selectattr('status', 'eq', 'contacted') | list | length %}
+    {% set converted   = contacts | selectattr('status', 'eq', 'converted') | list | length %}
+    {% for label, value, color in [
+      ('Total Leads',  total,     'zinc'),
+      ('New',          new_leads, 'blue'),
+      ('Contacted',    contacted, 'amber'),
+      ('Converted',    converted, 'green'),
+    ] %}
+    <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-5">
+      <div class="text-2xl font-bold text-{{ color }}-400">{{ value }}</div>
+      <div class="text-xs text-zinc-500 mt-1">{{ label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# ── Filter bar ─────────────────────────────────────────────────────── #}
+  <div class="flex flex-wrap items-center gap-3 mb-6 slide-in">
+    <div class="flex rounded-lg border border-zinc-700 overflow-hidden text-sm">
+      {% for s, label in [('', 'All'), ('new', 'New'), ('contacted', 'Contacted'), ('converted', 'Converted'), ('closed', 'Closed')] %}
+      <a href="/admin/contacts{% if s %}?status={{ s }}{% endif %}"
+         class="px-3 py-1.5 whitespace-nowrap
+           {% if filter_status == s %}bg-red-600 text-white{% else %}text-zinc-400 hover:text-white hover:bg-zinc-800{% endif %}
+           transition-colors">
+        {{ label }}
+      </a>
+      {% endfor %}
+    </div>
+    <div class="flex rounded-lg border border-zinc-700 overflow-hidden text-sm">
+      {% for s, label in [('', 'All Plans'), ('starter', 'Starter'), ('business', 'Business'), ('compliance', 'Compliance')] %}
+      <a href="/admin/contacts{% if s %}?interest={{ s }}{% endif %}"
+         class="px-3 py-1.5 whitespace-nowrap
+           {% if filter_interest == s %}bg-zinc-600 text-white{% else %}text-zinc-400 hover:text-white hover:bg-zinc-800{% endif %}
+           transition-colors">
+        {{ label }}
+      </a>
+      {% endfor %}
+    </div>
+    <span class="ml-auto text-xs text-zinc-500">{{ contacts | length }} lead{{ 's' if contacts | length != 1 }}</span>
+  </div>
+
+  {# ── Contacts table ─────────────────────────────────────────────────── #}
+  {% if contacts %}
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden slide-in">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b border-zinc-800 text-left text-xs text-zinc-500 uppercase tracking-wider bg-zinc-950/40">
+          <th class="px-5 py-3">Contact</th>
+          <th class="px-5 py-3">Interest</th>
+          <th class="px-5 py-3">Status</th>
+          <th class="px-5 py-3 hidden md:table-cell">Received</th>
+          <th class="px-5 py-3 hidden lg:table-cell">Message Preview</th>
+          <th class="px-5 py-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in contacts %}
+
+        {# ── Main row ── #}
+        <tr class="border-b border-zinc-800/60 hover:bg-zinc-800/30 transition-colors cursor-pointer"
+            onclick="toggleDetail({{ c.id }})">
+
+          <td class="px-5 py-4">
+            <div class="font-semibold text-white">{{ c.full_name }}</div>
+            <div class="text-xs text-zinc-500 mt-0.5">{{ c.company }}</div>
+            <a href="mailto:{{ c.email }}"
+               class="text-xs text-zinc-400 hover:text-red-400 transition-colors mono"
+               onclick="event.stopPropagation()">{{ c.email }}</a>
+            {% if c.phone %}
+            <div class="text-xs text-zinc-600 mono">{{ c.phone }}</div>
+            {% endif %}
+          </td>
+
+          <td class="px-5 py-4">
+            {% if c.service_interest %}
+            <span class="text-xs px-2 py-0.5 rounded font-semibold interest-{{ c.service_interest }}">
+              {{ {'starter':'Starter','business':'Business Audit','compliance':'Compliance Ready'}.get(c.service_interest, c.service_interest) | title }}
+            </span>
+            {% else %}
+            <span class="text-zinc-600 text-xs">—</span>
+            {% endif %}
+          </td>
+
+          <td class="px-5 py-4">
+            <span class="text-xs px-2 py-0.5 rounded-full border font-semibold status-{{ c.status or 'new' }}">
+              {{ (c.status or 'new') | title }}
+            </span>
+          </td>
+
+          <td class="px-5 py-4 hidden md:table-cell">
+            <span class="text-xs text-zinc-500 mono">{{ c.created_at[:16] if c.created_at else '—' }}</span>
+          </td>
+
+          <td class="px-5 py-4 hidden lg:table-cell max-w-xs">
+            <p class="text-xs text-zinc-500 truncate">
+              {{ c.message[:80] if c.message else '—' }}{% if c.message and c.message|length > 80 %}…{% endif %}
+            </p>
+          </td>
+
+          <td class="px-5 py-4 text-right">
+            <div class="flex items-center justify-end gap-2" onclick="event.stopPropagation()">
+              <a href="mailto:{{ c.email }}"
+                 class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-800 hover:bg-red-600 text-zinc-300 hover:text-white border border-zinc-700 hover:border-red-600 transition-all">
+                Reply
+              </a>
+              <button onclick="openStatusModal({{ c.id }}, '{{ c.status or 'new' }}')"
+                      class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white border border-zinc-700 transition-all">
+                Status
+              </button>
+            </div>
+          </td>
+        </tr>
+
+        {# ── Expandable detail row ── #}
+        <tr id="detail-{{ c.id }}" class="hidden detail-row border-b border-zinc-800">
+          <td colspan="6" class="px-0">
+            <div class="bg-zinc-800/40 border-t border-zinc-700/50 px-6 py-5 grid md:grid-cols-2 gap-6">
+
+              <div>
+                <div class="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Full Message</div>
+                <p class="text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">{{ c.message or 'No message provided.' }}</p>
+              </div>
+
+              <div class="space-y-4">
+                <div>
+                  <div class="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Contact Details</div>
+                  <div class="space-y-1.5 text-sm">
+                    <div class="flex gap-2">
+                      <span class="text-zinc-500 w-20 flex-shrink-0">Name</span>
+                      <span class="text-zinc-200">{{ c.full_name }}</span>
+                    </div>
+                    <div class="flex gap-2">
+                      <span class="text-zinc-500 w-20 flex-shrink-0">Company</span>
+                      <span class="text-zinc-200">{{ c.company }}</span>
+                    </div>
+                    <div class="flex gap-2">
+                      <span class="text-zinc-500 w-20 flex-shrink-0">Email</span>
+                      <a href="mailto:{{ c.email }}" class="text-red-400 hover:underline mono text-xs">{{ c.email }}</a>
+                    </div>
+                    {% if c.phone %}
+                    <div class="flex gap-2">
+                      <span class="text-zinc-500 w-20 flex-shrink-0">Phone</span>
+                      <span class="text-zinc-200 mono text-xs">{{ c.phone }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="flex gap-2">
+                      <span class="text-zinc-500 w-20 flex-shrink-0">Interest</span>
+                      <span class="text-zinc-200">
+                        {{ {'starter':'Starter — ₦75,000/mo','business':'Business Audit — ₦150,000/mo','compliance':'Compliance Ready — ₦300,000/mo'}.get(c.service_interest, c.service_interest or '—') }}
+                      </span>
+                    </div>
+                    <div class="flex gap-2">
+                      <span class="text-zinc-500 w-20 flex-shrink-0">Received</span>
+                      <span class="text-zinc-400 mono text-xs">{{ c.created_at[:19] if c.created_at else '—' }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {# Admin note form #}
+                <div>
+                  <div class="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Admin Note</div>
+                  <form method="POST" action="/admin/contacts/{{ c.id }}/note" class="flex gap-2 items-end">
+                    <textarea name="note" rows="2"
+                              class="input-f flex-1 resize-none"
+                              placeholder="Add internal note…">{{ c.admin_note or '' }}</textarea>
+                    <button type="submit"
+                            class="px-3 py-1.5 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-semibold transition-colors whitespace-nowrap">
+                      Save
+                    </button>
+                  </form>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                  <a href="mailto:{{ c.email }}?subject=Re: {{ c.service_interest | title if c.service_interest else 'Your enquiry' }} — RedShield Cyber"
+                     class="flex-1 py-2 rounded-lg text-xs font-bold text-center bg-red-600 hover:bg-red-500 text-white transition-colors">
+                    ✉ Reply via Email
+                  </a>
+                  <form method="POST" action="/admin/contacts/{{ c.id }}/delete"
+                        onsubmit="return confirm('Delete this contact lead permanently?')" class="flex-shrink-0">
+                    <button type="submit"
+                            class="px-3 py-2 rounded-lg text-xs text-zinc-600 hover:text-red-400 hover:bg-zinc-700 border border-transparent hover:border-zinc-600 transition-all">
+                      Delete
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% else %}
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-16 text-center slide-in">
+    <div class="text-5xl mb-4">📬</div>
+    <h3 class="font-semibold text-zinc-300 text-lg mb-1">No contact leads yet</h3>
+    <p class="text-zinc-500 text-sm">Leads submitted via the contact form will appear here.</p>
+  </div>
+  {% endif %}
+
+</div>
+
+{# ── Status update modal ────────────────────────────────────────────────── #}
+<div id="statusModal"
+     class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-sm p-6 slide-in">
+    <h3 class="text-base font-bold text-white mb-4">Update Lead Status</h3>
+    <form method="POST" id="statusForm" action="" class="space-y-4">
+      <div class="grid grid-cols-2 gap-2">
+        {% for s, label, desc in [
+          ('new',       'New',       'Fresh enquiry'),
+          ('contacted', 'Contacted', 'Reached out'),
+          ('converted', 'Converted', 'Became customer'),
+          ('closed',    'Closed',    'Not proceeding'),
+        ] %}
+        <label class="status-option cursor-pointer">
+          <input type="radio" name="status" value="{{ s }}" class="sr-only status-radio"/>
+          <div class="rounded-xl border-2 border-zinc-700 p-3 text-center hover:border-zinc-500 transition-all status-btn-ui" data-status="{{ s }}">
+            <div class="font-bold text-sm text-zinc-200">{{ label }}</div>
+            <div class="text-xs text-zinc-500 mt-0.5">{{ desc }}</div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="flex gap-3 pt-1">
+        <button type="button" onclick="closeStatusModal()"
+                class="flex-1 py-2.5 rounded-lg font-semibold text-sm bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors">
+          Cancel
+        </button>
+        <button type="submit"
+                class="flex-1 py-2.5 rounded-lg font-bold text-sm bg-red-600 hover:bg-red-500 text-white transition-colors">
+          Update
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  /* ── Expandable detail rows ── */
+  function toggleDetail(id) {
+    const row = document.getElementById('detail-' + id);
+    if (!row) return;
+    row.classList.toggle('hidden');
+  }
+
+  /* ── Status modal ── */
+  function openStatusModal(contactId, currentStatus) {
+    document.getElementById('statusForm').action = '/admin/contacts/' + contactId + '/status';
+    document.querySelectorAll('.status-radio').forEach(r => {
+      r.checked = (r.value === currentStatus);
+    });
+    updateStatusBtnStyles(currentStatus);
+    document.getElementById('statusModal').classList.remove('hidden');
+  }
+
+  function closeStatusModal() {
+    document.getElementById('statusModal').classList.add('hidden');
+  }
+
+  function updateStatusBtnStyles(selected) {
+    const borderMap = {
+      new: 'border-blue-500', contacted: 'border-amber-500',
+      converted: 'border-green-500', closed: 'border-zinc-400'
+    };
+    document.querySelectorAll('.status-btn-ui').forEach(btn => {
+      const s = btn.dataset.status;
+      btn.className = btn.className.replace(/border-\S+/g, '');
+      btn.classList.add('border-2', s === selected ? (borderMap[s] || 'border-zinc-400') : 'border-zinc-700');
+    });
+  }
+
+  document.querySelectorAll('.status-radio').forEach(radio => {
+    radio.addEventListener('change', () => updateStatusBtnStyles(radio.value));
+  });
+  document.querySelectorAll('.status-btn-ui').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const radio = document.querySelector(`.status-radio[value="${btn.dataset.status}"]`);
+      if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
+    });
+  });
+
+  /* Close modal on backdrop click */
+  document.getElementById('statusModal').addEventListener('click', function(e) {
+    if (e.target === this) closeStatusModal();
+  });
+</script>
+{% endblock %}

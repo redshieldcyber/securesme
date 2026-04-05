@@ -1,40 +1,63 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Upgrade Required — RedShield Cyber</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <style>body{font-family:'IBM Plex Sans',sans-serif;}</style>
-</head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col">
+{% extends "base.html" %}
+
+{% block title %}Upgrade Required — RedShield Cyber{% endblock %}
+
+{% block body_class %}bg-zinc-950 text-zinc-100 min-h-screen flex flex-col{% endblock %}
+
+{% block body %}
 <nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
-  <a href="/dashboard" class="flex items-center gap-2"><div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">RS</span></div><span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span></a>
-  <a href="/dashboard" class="text-sm text-zinc-400 hover:text-white">← Dashboard</a>
+  <a href="/" class="flex items-center gap-2">
+    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
+      <span class="text-white font-bold text-xs">RS</span>
+    </div>
+    <span class="text-xl font-bold">
+      <span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span>
+    </span>
+  </a>
+  <a href="/dashboard" class="text-sm text-zinc-400 hover:text-white transition-colors">← Dashboard</a>
 </nav>
-<div class="flex-1 flex items-center justify-center px-4">
-  <div class="max-w-lg text-center">
+
+<div class="flex-1 flex items-center justify-center px-4 py-16">
+  <div class="max-w-lg w-full text-center">
+
     <div class="w-16 h-16 rounded-2xl bg-green-600/15 border border-green-600/30 flex items-center justify-center mx-auto mb-6">
-      <span class="text-3xl">🏛️</span>
     </div>
+
     <h1 class="text-2xl font-bold mb-2">Compliance Ready Plan Required</h1>
-    <p class="text-zinc-400 mb-2">The CBN Cybersecurity Framework compliance module is available on the <strong class="text-green-400">Compliance Ready</strong> plan.</p>
-    <p class="text-zinc-500 text-sm mb-6">Your current plan: <span class="text-zinc-300">{{ plan_label }}</span></p>
+    <p class="text-zinc-400 mb-2">
+      The CBN Cybersecurity Framework compliance module is available on the
+      <strong class="text-green-400">Compliance Ready</strong> plan.
+    </p>
+    <p class="text-zinc-500 text-sm mb-6">
+      Your current plan: <span class="text-zinc-300">{{ plan_label }}</span>
+    </p>
+
     <div class="rounded-xl border border-green-600/30 bg-green-950/20 p-5 text-left mb-6 space-y-2 text-sm text-zinc-300">
-      <div class="flex gap-2"><span class="text-green-400">✓</span> Full CBN Framework self-assessment (80+ requirements)</div>
-      <div class="flex gap-2"><span class="text-green-400">✓</span> Gap management with remediation tracking</div>
-      <div class="flex gap-2"><span class="text-green-400">✓</span> Incident register with 24h CBN notification tracking</div>
-      <div class="flex gap-2"><span class="text-green-400">✓</span> Quarterly board report builder</div>
-      <div class="flex gap-2"><span class="text-green-400">✓</span> ISSC meeting records</div>
-      <div class="flex gap-2"><span class="text-green-400">✓</span> Monthly CTI reports to CBN</div>
-      <div class="flex gap-2"><span class="text-green-400">✓</span> Third-party vendor risk register</div>
-      <div class="flex gap-2"><span class="text-green-400">✓</span> CBN examination evidence package</div>
+      {% for feature in [
+        'Full CBN Framework self-assessment (80+ requirements)',
+        'Gap management with remediation tracking',
+        'Incident register with 24h CBN notification tracking',
+        'Quarterly board report builder',
+        'ISSC meeting records',
+        'Monthly CTI reports to CBN',
+        'Third-party vendor risk register',
+        'CBN examination evidence package',
+      ] %}
+      <div class="flex gap-2"><span class="text-green-400 flex-shrink-0">✓</span> {{ feature }}</div>
+      {% endfor %}
     </div>
+
     <div class="flex gap-3 justify-center">
-      <a href="/billing" class="px-6 py-3 rounded-lg bg-green-700 hover:bg-green-600 text-white font-semibold transition-colors">Upgrade to Compliance Ready — ₦300,000/mo</a>
-      <a href="/dashboard" class="px-6 py-3 rounded-lg border border-zinc-700 text-zinc-300 hover:border-zinc-500 font-semibold transition-colors">Back to Dashboard</a>
+      <a href="/billing"
+         class="px-6 py-3 rounded-lg bg-green-700 hover:bg-green-600 text-white font-semibold transition-colors">
+        Upgrade to Compliance Ready — ₦300,000/mo
+      </a>
+      <a href="/dashboard"
+         class="px-6 py-3 rounded-lg border border-zinc-700 text-zinc-300 hover:border-zinc-500 font-semibold transition-colors">
+        Back to Dashboard
+      </a>
     </div>
+
   </div>
 </div>
-</body>
-</html>
+{% endblock %}

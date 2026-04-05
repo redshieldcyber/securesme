@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{# ─── Shared top-nav for compliance pages ─────────────────────────────── #}
+{% macro compliance_topnav(back_href='', back_label='', extra_links=[]) %}
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between sticky top-0 bg-zinc-950 z-40">
+  <a href="/" class="flex items-center gap-2">
+    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
+      <span class="text-white font-bold text-xs">RS</span>
+    </div>
+    <span class="text-xl font-bold">
+      <span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span>
+    </span>
+  </a>
+  <div class="flex items-center gap-3">
+    {% for href, label in extra_links %}
+      <a href="{{ href }}" class="text-sm text-zinc-400 hover:text-white transition-colors">{{ label }}</a>
+    {% endfor %}
+    {% if back_href %}
+      <a href="{{ back_href }}" class="text-sm text-zinc-400 hover:text-white transition-colors">{{ back_label or '← Back' }}</a>
+    {% endif %}
+  </div>
+</nav>
+{% endmacro %}
+
+{# ─── Compliance sub-nav ──────────────────────────────────────────────── #}
+{% macro compliance_subnav() %}
+<div class="border-b border-zinc-800 bg-zinc-900/50 px-6">
+  <div class="max-w-7xl mx-auto flex gap-1 overflow-x-auto">
+    {% set compliance_nav = [
+      ('/compliance/',           'Overview'),
+      ('/compliance/assessments','Assessments'),
+      ('/compliance/gaps',       'Gaps'),
+      ('/compliance/incidents',  'Incidents'),
+      ('/compliance/board-reports','Board Reports'),
+      ('/compliance/issc',       'ISSC Meetings'),
+      ('/compliance/cti',        'CTI Reports'),
+      ('/compliance/third-parties','Third Parties'),
+    ] %}
+    {% for href, label in compliance_nav %}
+    <a href="{{ href }}"
+       class="px-3 py-3 text-sm whitespace-nowrap border-b-2 transition-colors
+         {% if (href == '/compliance/' and request.path == '/compliance/')
+            or (href != '/compliance/' and request.path.startswith(href)) %}
+           border-red-500 text-white font-semibold
+         {% else %}
+           border-transparent text-zinc-400 hover:text-white
+         {% endif %}">
+      {{ label }}
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endmacro %}
