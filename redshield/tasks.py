@@ -16,8 +16,10 @@ from pdf_generator import VulnerabilityReportGenerator          # pro
 from pdf_generator_free import FreeReportGenerator             # free
 
 REDIS_URL   = os.getenv('REDIS_URL', 'redis://redis:6379/0')
-DB_PATH     = '/app/data/redshield.db'
-REPORTS_DIR = '/app/data/reports'
+import os as _os
+_BASE_DIR   = _os.path.dirname(_os.path.abspath(__file__))
+DB_PATH     = _os.getenv('DB_PATH',      _os.path.join(_BASE_DIR, 'data', 'redshield.db'))
+REPORTS_DIR = _os.getenv('REPORTS_DIR',  _os.path.join(_BASE_DIR, 'data', 'reports'))
 
 celery = Celery('tasks', broker=REDIS_URL, backend=REDIS_URL)
 
@@ -237,7 +239,7 @@ def execute_security_scan(self, target, session_id=None, org_id=None,
         scan_id = None
         try:
             progress(95, 'Saving results…', results.get('logs', []))
-            os.makedirs('/app/data', exist_ok=True)
+            os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
             conn = sqlite3.connect(DB_PATH)
             c    = conn.cursor()
 

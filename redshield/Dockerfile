@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # Stage 2: Final Runtime
 FROM python:3.11-slim-bookworm
 WORKDIR /app
+ENV PYTHONUNBUFFERED=1
 
 # Pin tool versions — bump ARGs intentionally when upgrading
 ARG NUCLEI_VERSION=3.3.2
@@ -44,14 +45,14 @@ COPY --from=builder /install /usr/local
 COPY . .
 
 # Security: Run as non-root
-RUN useradd -m securesme
+RUN useradd -m redshield
 
 # Create the data directory and set permissions
-RUN mkdir -p /app/data && chown -R securesme:securesme /app
+RUN mkdir -p /app/data && chown -R redshield:redshield /app
 
-USER securesme
+USER redshield
 
 EXPOSE 5000
 
 # Default command (docker-compose overrides this per service)
-CMD ["sh", "-c", "python init_db.py && gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 120 app:app"]
+CMD ["sh", "-c", "python init_db.py && gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 120 app:create_app()"]

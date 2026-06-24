@@ -22,13 +22,16 @@
 </nav>
 
 <div class="max-w-2xl mx-auto px-4 py-12">
+  {% if has_cbn %}
   <div class="mb-2 p-3 rounded-lg bg-amber-900/30 border border-amber-600/40 text-amber-300 text-sm flex gap-2">
+    <span class="flex-shrink-0">⚠</span>
     <span><strong>CBN Requirement:</strong> Material cybersecurity incidents must be reported to CBN within 24 hours of detection (Appendix VII).</span>
   </div>
+  {% endif %}
 
   <div class="mb-8 mt-5">
     <h1 class="text-2xl font-bold">Report Incident</h1>
-    <p class="text-zinc-400 text-sm mt-1">Log a cybersecurity incident for CBN compliance reporting</p>
+    <p class="text-zinc-400 text-sm mt-1">Log a cybersecurity incident for compliance tracking and audit trail</p>
   </div>
 
   <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6">

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>User Management — RedShield Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>* { font-family: ui-monospace, monospace; }</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+  <div class="flex items-center gap-4">
+    <a href="/superadmin" class="text-zinc-400 hover:text-white text-sm">← Dashboard</a>
+    <span class="text-zinc-600">|</span>
+    <span class="text-white font-bold text-sm">User &amp; Role Management</span>
+  </div>
+  <div class="text-xs text-zinc-500">{{ users|length }} users total</div>
+</nav>
+
+<div class="max-w-6xl mx-auto px-4 py-8">
+
+  <div class="mb-6">
+    <h1 class="text-xl font-bold text-white">Users</h1>
+    <p class="text-zinc-500 text-xs mt-1">
+      Manage compliance roles for all users. Roles control what each user can do inside the Compliance OS.
+    </p>
+  </div>
+
+  {# Role legend #}
+  <div class="flex flex-wrap gap-3 mb-6 p-4 rounded-xl border border-zinc-800 bg-zinc-900">
+    <div class="text-xs text-zinc-500 mr-2 self-center font-bold uppercase tracking-wider">Role permissions:</div>
+    {% for role, desc, color in [
+      ('assessor',  'Can complete assessments and answer controls',         'zinc'),
+      ('reviewer',  'Can view assessments and reports, but not edit',       'blue'),
+      ('approver',  'Can finalise and sign off assessments',               'amber'),
+      ('admin',     'Full access — can manage everything for their org',    'green'),
+    ] %}
+    <div class="flex items-center gap-1.5 text-xs">
+      <span class="px-2 py-0.5 rounded font-bold bg-{{ color }}-600/20 text-{{ color }}-400 border border-{{ color }}-600/30">
+        {{ role }}
+      </span>
+      <span class="text-zinc-500">— {{ desc }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# Users table #}
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b border-zinc-800 text-left text-xs text-zinc-500 uppercase tracking-wider">
+          <th class="px-4 py-3">User</th>
+          <th class="px-4 py-3">Organisation</th>
+          <th class="px-4 py-3">Plan</th>
+          <th class="px-4 py-3">Role</th>
+          <th class="px-4 py-3">Joined</th>
+          <th class="px-4 py-3">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        {% set role_color =
+          'green'  if user.role == 'admin'    else
+          'amber'  if user.role == 'approver' else
+          'blue'   if user.role == 'reviewer' else 'zinc' %}
+        <tr class="border-b border-zinc-800/60 hover:bg-zinc-800/20 transition-colors">
+          <td class="px-4 py-3">
+            <div class="text-zinc-200 text-xs">{{ user.email }}</div>
+            {% if user.is_admin %}
+            <div class="text-[10px] text-amber-500 mt-0.5">super-admin</div>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-zinc-400 text-xs">{{ user.org_name }}</td>
+          <td class="px-4 py-3">
+            <span class="text-xs px-1.5 py-0.5 rounded font-bold
+              {% if user.plan == 'compliance' %}bg-green-600/20 text-green-400
+              {% elif user.plan == 'business' %}bg-purple-600/20 text-purple-400
+              {% elif user.plan == 'starter' %}bg-blue-600/20 text-blue-400
+              {% else %}bg-zinc-700 text-zinc-400{% endif %}">
+              {{ user.plan | upper }}
+            </span>
+          </td>
+          <td class="px-4 py-3">
+            {# Inline role change form #}
+            <form method="POST"
+                  action="/superadmin/users/{{ user.id }}/set-role"
+                  class="flex items-center gap-2">
+              <select name="role"
+                      onchange="this.form.submit()"
+                      class="text-xs px-2 py-1 rounded border bg-zinc-800 border-zinc-700 text-zinc-200 outline-none cursor-pointer
+                             hover:border-zinc-500 transition-colors">
+                {% for r in ['assessor','reviewer','approver','admin'] %}
+                <option value="{{ r }}" {% if user.role == r or (not user.role and r == 'assessor') %}selected{% endif %}>
+                  {{ r }}
+                </option>
+                {% endfor %}
+              </select>
+            </form>
+          </td>
+          <td class="px-4 py-3 text-zinc-500 text-xs">
+            {{ user.created_at[:10] if user.created_at else '—' }}
+          </td>
+          <td class="px-4 py-3">
+            {% if not user.is_admin %}
+            <form method="POST" action="/superadmin/users/{{ user.id }}/delete"
+                  onsubmit="return confirm('Delete {{ user.email }}? This cannot be undone.')">
+              <button type="submit"
+                      class="text-xs text-red-500 hover:text-red-400 transition-colors px-2 py-1 border border-red-900/40 rounded hover:border-red-700">
+                Delete
+              </button>
+            </form>
+            {% else %}
+            <span class="text-xs text-zinc-700">protected</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="mt-4 text-xs text-zinc-600">
+    Role changes take effect immediately — users will see updated permissions on their next page load.
+  </div>
+
+</div>
+</body>
+</html>

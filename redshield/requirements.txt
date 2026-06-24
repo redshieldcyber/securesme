@@ -1,16 +1,36 @@
-flask
-flask-cors
-flask-login
-flask-talisman
-flask-limiter
-celery
-redis
-gunicorn
-requests
-reportlab
-itsdangerous
-markupsafe
-email-validator
-werkzeug
-stripe
-dnspython
+# RedShield Compliance OS — Python Dependencies
+
+# ── Web framework ─────────────────────────────────────────────────────────────
+flask>=3.0.0
+flask-cors>=4.0.0
+flask-login>=0.6.3
+flask-talisman>=1.1.0
+flask-limiter>=3.5.0
+
+# ── Task queue ────────────────────────────────────────────────────────────────
+celery>=5.3.0
+redis>=5.0.0
+
+# ── Production server ─────────────────────────────────────────────────────────
+gunicorn>=21.2.0
+
+# ── HTTP / networking ─────────────────────────────────────────────────────────
+requests>=2.31.0
+dnspython>=2.4.0
+
+# ── PDF generation ────────────────────────────────────────────────────────────
+reportlab>=4.0.0
+
+# ── Security / Auth ───────────────────────────────────────────────────────────
+itsdangerous>=2.1.0
+markupsafe>=2.1.0
+werkzeug>=3.0.0
+
+# ── Validation ────────────────────────────────────────────────────────────────
+email-validator>=2.1.0
+
+# ── Payments ──────────────────────────────────────────────────────────────────
+stripe>=7.0.0
+
+# ── Proxy / middleware ────────────────────────────────────────────────────────
+# werkzeug.middleware.proxy_fix is included in werkzeug above

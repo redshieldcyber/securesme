@@ -5,12 +5,8 @@
 {% block body %}
 <nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
   <a href="/" class="flex items-center gap-2">
-    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
-      <span class="text-white font-bold text-xs">RS</span>
-    </div>
-    <span class="text-xl font-bold">
-      <span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span>
-    </span>
+    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">RS</span></div>
+    <span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span>
   </a>
   <a href="/compliance/" class="text-sm text-zinc-400 hover:text-white">← Compliance</a>
 </nav>
@@ -18,13 +14,13 @@
 <div class="max-w-6xl mx-auto px-4 py-8">
   <div class="flex items-center justify-between mb-6">
     <div>
-      <h1 class="text-2xl font-bold">CTI Reports</h1>
-      <p class="text-zinc-400 text-sm mt-0.5">CBN Appendix II — Monthly Cyber Threat Intelligence reports due by 5th of each month</p>
+      <h1 class="text-2xl font-bold text-white">Cyber Threat Intelligence Reports</h1>
+      <p class="text-zinc-400 text-sm mt-0.5">
+        {% if has_cbn %}CBN Appendix II — Monthly CTI reports due by 5th of each month
+        {% else %}Monthly threat intelligence reports and security briefings{% endif %}
+      </p>
     </div>
-    <a href="/compliance/cti/new"
-       class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
-      + New Report
-    </a>
+    <a href="/compliance/cti/new" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">+ New Report</a>
   </div>
 
   {% if reports %}
@@ -38,9 +34,11 @@
         <div class="flex items-center gap-2 flex-wrap">
           <span class="font-semibold text-white">{{ r.report_title }}</span>
           {% if r.submitted_to_cbn %}
-          <span class="text-xs px-2 py-0.5 rounded-full bg-green-600/20 text-green-400 border border-green-600/30">Submitted to CBN</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-green-600/20 text-green-400 border border-green-600/30">
+            ✓ {% if has_cbn %}Submitted to CBN{% else %}Submitted{% endif %}
+          </span>
           {% else %}
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-600/20 text-amber-400 border border-amber-600/30">Draft — Not Submitted</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-600/20 text-amber-400 border border-amber-600/30">Draft</span>
           {% endif %}
         </div>
         {% if r.threat_summary %}
@@ -53,13 +51,13 @@
   </div>
   {% else %}
   <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-12 text-center">
-    
+    <div class="text-4xl mb-3">🛡</div>
     <h3 class="font-semibold text-zinc-300 mb-1">No CTI reports yet</h3>
-    <p class="text-zinc-500 text-sm mb-4">CBN requires monthly threat intelligence reports submitted by the 5th of each month.</p>
-    <a href="/compliance/cti/new"
-       class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
-      Create CTI Report
-    </a>
+    <p class="text-zinc-500 text-sm mb-4">
+      {% if has_cbn %}CBN requires monthly threat intelligence reports by the 5th of each month.
+      {% else %}Create monthly threat intelligence reports and security briefings.{% endif %}
+    </p>
+    <a href="/compliance/cti/new" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">Create Report</a>
   </div>
   {% endif %}
 </div>

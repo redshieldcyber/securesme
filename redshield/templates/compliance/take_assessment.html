@@ -1,216 +1,403 @@
 {% extends "base.html" %}
 
-{% block title %}{{ assessment.name }} — RedShield Compliance{% endblock %}
+{% block title %}{{ assessment.name }} — RedShield Compliance OS{% endblock %}
 
 {% block extra_styles %}
-  .req-card { border-left: 3px solid #3f3f46; transition: border-color .15s; }
-  .req-card.compliant     { border-left-color: #16a34a; }
-  .req-card.partial       { border-left-color: #d97706; }
-  .req-card.non_compliant { border-left-color: #dc2626; }
-  .req-card.not_applicable{ border-left-color: #0891b2; }
-  .status-btn { padding:.35rem .75rem; border-radius:.375rem; font-size:.75rem; font-weight:600; border:1px solid transparent; cursor:pointer; transition:all .15s; }
-  .status-btn.active-compliant     { background:#15803d; color:#fff; border-color:#15803d; }
-  .status-btn.active-partial       { background:#b45309; color:#fff; border-color:#b45309; }
-  .status-btn.active-non_compliant { background:#b91c1c; color:#fff; border-color:#b91c1c; }
-  .status-btn.active-not_applicable{ background:#0e7490; color:#fff; border-color:#0e7490; }
-  .status-btn:not([class*="active"]){ background:#27272a; color:#a1a1aa; border-color:#3f3f46; }
-  .status-btn:not([class*="active"]):hover { background:#3f3f46; color:#fff; }
-  textarea.note-field { width:100%; padding:.5rem .75rem; background:#18181b; border:1px solid #3f3f46; border-radius:.375rem; color:#e4e4e7; font-size:.8125rem; resize:vertical; min-height:3rem; outline:none; font-family:inherit; }
-  textarea.note-field:focus { border-color:#dc2626; }
+  .ctrl-card { transition: border-color .15s, background .15s; }
+  .ctrl-card.answered-compliant      { border-color: rgba(34,197,94,.5)!important;  background: rgba(34,197,94,.04); }
+  .ctrl-card.answered-partial        { border-color: rgba(245,158,11,.5)!important; background: rgba(245,158,11,.04); }
+  .ctrl-card.answered-non_compliant  { border-color: rgba(239,68,68,.5)!important;  background: rgba(239,68,68,.04); }
+  .ctrl-card.answered-not_applicable { border-color: rgba(113,113,122,.4)!important; background: rgba(39,39,42,.5); }
+  .status-btn { transition: all .15s; }
+  .status-btn.active-compliant      { background:#16a34a!important; color:#fff!important; border-color:#16a34a!important; }
+  .status-btn.active-partial        { background:#d97706!important; color:#fff!important; border-color:#d97706!important; }
+  .status-btn.active-non_compliant  { background:#dc2626!important; color:#fff!important; border-color:#dc2626!important; }
+  .status-btn.active-not_applicable { background:#52525b!important; color:#fff!important; border-color:#52525b!important; }
+  details[open] summary .chevron { transform: rotate(180deg); }
+  .chevron { transition: transform .2s; }
+  .progress-bar { transition: width .6s ease; }
+  .sticky-header { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(8px); }
+  .domain-clause { border-left: 3px solid #3b82f6; }
+  .domain-annex  { border-left: 3px solid #8b5cf6; }
+  .domain-cbn    { border-left: 3px solid #dc2626; }
 {% endblock %}
 
 {% block body %}
-{# Sticky header #}
-<div class="sticky top-0 z-40 bg-zinc-950 border-b border-zinc-800">
-  <div class="px-4 py-3 flex items-center justify-between max-w-5xl mx-auto">
-    <div class="flex items-center gap-3 min-w-0">
-      <a href="/" class="flex items-center gap-2 flex-shrink-0">
-        <div class="w-7 h-7 bg-red-600 rounded-lg flex items-center justify-center">
-          <span class="text-white font-bold text-xs">RS</span>
-        </div>
-      </a>
-      <a href="/compliance/assessments" class="text-zinc-500 hover:text-white text-sm flex-shrink-0">← Back</a>
-      <span class="text-zinc-700">|</span>
-      <span class="font-semibold text-sm truncate">{{ assessment.name }}</span>
-    </div>
-    <div class="flex items-center gap-4 flex-shrink-0">
-      <div class="hidden sm:flex items-center gap-2">
-        <div class="w-32 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-          <div class="h-full bg-red-500 rounded-full transition-all" id="progress-bar"
-               style="width: {{ (answered / total * 100) | int }}%"></div>
-        </div>
-        <span class="text-xs text-zinc-400" id="progress-text">{{ answered }}/{{ total }}</span>
-      </div>
-      {% if assessment.status == 'in_progress' %}
-      <form method="POST" action="/compliance/assessments/{{ assessment.id }}/complete"
-            onsubmit="return confirm('Mark assessment as complete? You can still view the report afterwards.')">
-        <button type="submit"
-                class="px-4 py-1.5 rounded-lg bg-green-700 hover:bg-green-600 text-white text-sm font-semibold transition-colors">
-          Complete ✓
-        </button>
-      </form>
-      {% endif %}
-    </div>
+<nav class="sticky-header border-b border-zinc-800 bg-zinc-950/90 px-4 py-3 flex items-center justify-between">
+  <div class="flex items-center gap-3 min-w-0">
+    <a href="/compliance/assessments" class="text-zinc-500 hover:text-white transition-colors text-sm">← Assessments</a>
+    <span class="text-zinc-700">/</span>
+    <span class="text-sm text-zinc-300 font-medium truncate">{{ assessment.name }}</span>
+    <span class="hidden sm:inline text-xs px-2 py-0.5 rounded-full font-semibold
+      {% if assessment.framework_code == 'CBN' %}bg-red-600/20 text-red-400
+      {% elif assessment.framework_code == 'ISO27001' %}bg-blue-600/20 text-blue-400
+      {% else %}bg-zinc-700 text-zinc-300{% endif %}">
+      {{ assessment.framework_code }}
+    </span>
   </div>
+  <div class="flex items-center gap-3">
+    <div class="hidden sm:flex items-center gap-2">
+      <div class="w-28 h-2 bg-zinc-800 rounded-full overflow-hidden">
+        <div id="progress-bar" class="progress-bar h-full bg-blue-500 rounded-full"
+             style="width: {{ ((answered/total*100)|int if total > 0 else 0) }}%"></div>
+      </div>
+      <span class="text-xs text-zinc-400"><span id="answered-count">{{ answered }}</span>/{{ total }}</span>
+    </div>
+    {% if assessment.status == 'in_progress' %}
+    <button onclick="completeAssessment()"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-600 hover:bg-green-500 text-white transition-colors">
+      Complete →
+    </button>
+    {% endif %}
+  </div>
+</nav>
+
+<div id="score-banner" class="bg-zinc-900 border-b border-zinc-800 px-4 py-2 hidden sm:flex items-center gap-6 text-xs">
+  <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-green-500"></span><span class="text-zinc-400">Compliant: <strong id="count-compliant" class="text-green-400">0</strong></span></div>
+  <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span><span class="text-zinc-400">Partial: <strong id="count-partial" class="text-amber-400">0</strong></span></div>
+  <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span><span class="text-zinc-400">Non-Compliant: <strong id="count-non_compliant" class="text-red-400">0</strong></span></div>
+  <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-zinc-500"></span><span class="text-zinc-400">N/A: <strong id="count-not_applicable" class="text-zinc-400">0</strong></span></div>
+  <div class="ml-auto text-zinc-400">Score: <strong id="overall-score" class="text-white">—</strong></div>
 </div>
 
-<div class="max-w-5xl mx-auto px-4 py-6">
+<div class="max-w-5xl mx-auto px-4 py-6 space-y-4">
 
-  <div id="save-indicator"
-       class="fixed bottom-4 right-4 px-3 py-1.5 rounded-lg bg-zinc-800 text-xs text-zinc-400 hidden z-50"></div>
-
-  {% for sd in section_data %}
-  <div class="mb-8" id="section-{{ sd.section.code | replace('.','') | replace('_','') }}">
-
-    <div class="flex items-center gap-3 mb-4 sticky top-14 z-30 bg-zinc-950 py-2 -mx-4 px-4">
-      <div class="w-px h-6 bg-red-600"></div>
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+    <div class="flex items-start justify-between gap-4 flex-wrap">
       <div>
-        <span class="text-xs text-red-500 font-semibold mono">{{ sd.section.code }}</span>
-        <h2 class="text-base font-bold text-white">{{ sd.section.title }}</h2>
+        <h1 class="text-xl font-bold text-white">{{ assessment.name }}</h1>
+        <div class="flex items-center gap-3 mt-1 flex-wrap text-xs text-zinc-500">
+          <span>{{ assessment.framework_name }}</span>
+          <span>·</span><span>{{ assessment.assessment_type|title }}</span>
+          <span>·</span><span>Started {{ assessment.created_at[:10] }}</span>
+        </div>
       </div>
-      <div class="ml-auto text-xs text-zinc-500"
-           id="sec-{{ sd.section.code | replace('.','') | replace('_','') }}-progress">
-        {{ sd.requirements | selectattr('status', 'ne', 'not_assessed') | selectattr('status') | list | length }}/{{ sd.requirements | length }}
+      {% if assessment.framework_code == 'ISO27001' %}
+      <div class="rounded-lg border border-blue-600/30 bg-blue-600/10 px-4 py-2 text-center">
+        <div class="text-blue-400 font-bold text-sm">ISO 27001:2022</div>
+        <div class="text-xs text-zinc-500 mt-0.5">ISMS Assessment</div>
+      </div>
+      {% endif %}
+    </div>
+    {% if assessment.framework_code == 'ISO27001' %}
+    <div class="mt-4 rounded-lg bg-blue-600/8 border border-blue-600/20 p-3">
+      <div class="text-xs text-blue-300 font-semibold mb-1">How to complete this ISO 27001 assessment</div>
+      <div class="text-xs text-zinc-400 leading-relaxed">
+        Covers <strong class="text-zinc-300">Clauses 4–10</strong> (mandatory — cannot be excluded) and all
+        <strong class="text-zinc-300">93 Annex A controls</strong>. Rate each item based on current implementation.
+        <span class="text-red-400">★ Critical controls</span> directly affect certification readiness.
+        Use <span class="text-amber-400">Partial</span> where controls exist but are incomplete.
       </div>
     </div>
+    {% endif %}
+  </div>
 
-    <div class="space-y-3">
-      {% for req in sd.requirements %}
-      <div class="req-card {{ req.status or 'not_assessed' }} rounded-xl bg-zinc-900 border border-zinc-800 p-4"
-           id="req-{{ req.id }}" data-req="{{ req.id }}"
-           data-section="{{ sd.section.code | replace('.','') | replace('_','') }}">
+  {% for sec in section_data %}
+  {% set domain = sec.section %}
+  {% set controls = sec.requirements %}
+  {% set answered_in_section = namespace(count=0) %}
+  {% for c in controls %}{% if c.status and c.status != 'not_assessed' %}{% set answered_in_section.count = answered_in_section.count + 1 %}{% endif %}{% endfor %}
+  {% set total_in_section = controls | length %}
 
-        <div class="flex items-start gap-3 mb-3">
-          <span class="mono text-xs text-zinc-500 flex-shrink-0 mt-0.5 w-16">{{ req.ref_code }}</span>
+  {% if domain.code.startswith('Cl.') %}
+    {% set dom_class = 'domain-clause' %}{% set dom_accent = 'blue' %}
+  {% elif domain.code.startswith('A.') %}
+    {% set dom_class = 'domain-annex' %}{% set dom_accent = 'purple' %}
+  {% else %}
+    {% set dom_class = 'domain-cbn' %}{% set dom_accent = 'red' %}
+  {% endif %}
+
+  <details class="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden"
+           {% if loop.index <= 2 %}open{% endif %}>
+    <summary class="cursor-pointer px-5 py-4 flex items-center gap-3 hover:bg-zinc-800/40 transition-colors {{ dom_class }}">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-bold
+        {% if answered_in_section.count == total_in_section and total_in_section > 0 %}bg-green-600/20 text-green-400
+        {% elif answered_in_section.count > 0 %}bg-amber-600/20 text-amber-400
+        {% else %}bg-zinc-700 text-zinc-400{% endif %}">
+        {% if answered_in_section.count == total_in_section and total_in_section > 0 %}✓{% else %}{{ answered_in_section.count }}{% endif %}
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold px-1.5 py-0.5 rounded
+            {% if dom_accent == 'blue' %}text-blue-400 bg-blue-600/15
+            {% elif dom_accent == 'purple' %}text-purple-400 bg-purple-600/15
+            {% else %}text-red-400 bg-red-600/15{% endif %}">{{ domain.code }}</span>
+          <span class="font-semibold text-white text-sm">{{ domain.title }}</span>
+        </div>
+        <div class="text-xs text-zinc-500 mt-0.5 truncate">{{ domain.description }}</div>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <div class="hidden sm:flex items-center gap-2">
+          <div class="w-16 h-1.5 bg-zinc-700 rounded-full overflow-hidden">
+            <div class="h-full rounded-full {% if answered_in_section.count == total_in_section and total_in_section > 0 %}bg-green-500{% elif answered_in_section.count > 0 %}bg-amber-500{% else %}bg-zinc-600{% endif %}"
+                 style="width: {{ ((answered_in_section.count / total_in_section * 100)|int if total_in_section > 0 else 0) }}%"></div>
+          </div>
+          <span class="text-xs text-zinc-500">{{ answered_in_section.count }}/{{ total_in_section }}</span>
+        </div>
+        <svg class="chevron w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </div>
+    </summary>
+
+    <div class="px-4 pb-4 space-y-3">
+      {% for ctrl in controls %}
+      {% set current_status = ctrl.status or 'not_assessed' %}
+      <div class="ctrl-card rounded-lg border border-zinc-700/60 bg-zinc-800/40 p-4 answered-{{ current_status }}"
+           id="card-{{ ctrl.id }}">
+        <div class="flex items-start gap-3">
+          <div class="flex-shrink-0 pt-0.5 flex items-center gap-1">
+            <span class="text-xs font-mono px-1.5 py-0.5 rounded
+              {% if dom_accent == 'blue' %}bg-blue-600/15 text-blue-400
+              {% elif dom_accent == 'purple' %}bg-purple-600/15 text-purple-400
+              {% else %}bg-red-600/15 text-red-400{% endif %}">{{ ctrl.ref_code }}</span>
+            {% if ctrl.is_critical %}<span class="text-red-400 text-xs" title="Critical control">★</span>{% endif %}
+          </div>
           <div class="flex-1 min-w-0">
-            <div class="flex items-start gap-2">
-              <span class="font-semibold text-sm text-white">{{ req.title }}</span>
-              {% if req.is_critical %}
-              <span class="text-xs px-1.5 py-0.5 rounded bg-red-900/50 text-red-400 border border-red-800 flex-shrink-0">Critical</span>
-              {% endif %}
+            <div class="font-semibold text-sm text-zinc-100 leading-snug">{{ ctrl.title }}{% if ctrl.is_critical %} <span class="text-xs text-red-400 font-normal">(critical)</span>{% endif %}</div>
+            {% if ctrl.assessor_note and '[Propagated' in ctrl.assessor_note %}
+            <div class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-blue-600/15 border border-blue-600/25 text-blue-400 text-xs">
+              <span>🔗</span>
+              <span>Auto-credited from another framework</span>
             </div>
-            {% if req.description %}
-            <p class="text-xs text-zinc-500 mt-1">{{ req.description }}</p>
             {% endif %}
-            {% if req.guidance %}
-            <p class="text-xs text-zinc-600 mt-1 italic">💡 {{ req.guidance }}</p>
+            {% if ctrl.description %}<p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">{{ ctrl.description }}</p>{% endif %}
+            {% if ctrl.guidance %}
+            <details class="mt-2">
+              <summary class="text-xs text-zinc-500 hover:text-zinc-300 cursor-pointer select-none">📋 Evidence guidance</summary>
+              <div class="mt-1.5 text-xs text-zinc-400 bg-zinc-900 rounded p-2.5 leading-relaxed border border-zinc-700">{{ ctrl.guidance }}</div>
+            </details>
             {% endif %}
+            <div class="flex flex-wrap gap-1.5 mt-3">
+              {% for s, label, color in [('compliant','✓ Compliant','green'),('partial','~ Partial','amber'),('non_compliant','✗ Non-Compliant','red'),('not_applicable','N/A','zinc')] %}
+              <button onclick="setStatus({{ ctrl.id }}, '{{ s }}')" id="btn-{{ ctrl.id }}-{{ s }}"
+                      class="status-btn px-2.5 py-1 text-xs rounded-md border font-semibold
+                        {% if color == 'green' %}border-green-700 text-green-400 hover:bg-green-600 hover:text-white hover:border-green-600
+                        {% elif color == 'amber' %}border-amber-700 text-amber-400 hover:bg-amber-600 hover:text-white hover:border-amber-600
+                        {% elif color == 'red' %}border-red-700 text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600
+                        {% else %}border-zinc-600 text-zinc-400 hover:bg-zinc-600 hover:text-white{% endif %}
+                        {% if current_status == s %} active-{{ s }}{% endif %}">{{ label }}</button>
+              {% endfor %}
+            </div>
+            <div id="notes-{{ ctrl.id }}" class="mt-3 space-y-2 {% if current_status == 'not_assessed' %}hidden{% endif %}">
+              <input type="text" id="evidence-{{ ctrl.id }}" placeholder="Evidence reference (doc name, link, ticket…)"
+                     value="{{ ctrl.evidence_note or '' }}" onblur="saveNotes({{ ctrl.id }})"
+                     class="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-300 placeholder-zinc-600 outline-none focus:border-blue-500 transition-colors"/>
+              <div class="flex gap-2 items-start">
+                <textarea id="assessor-{{ ctrl.id }}" rows="2" placeholder="Assessor note (optional)" onblur="saveNotes({{ ctrl.id }})"
+                          class="flex-1 px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-300 placeholder-zinc-600 outline-none focus:border-blue-500 transition-colors resize-none">{{ ctrl.assessor_note or '' }}</textarea>
+                <button onclick="openEvidenceModal({{ ctrl.id }})"
+                        title="Attach evidence file"
+                        class="flex-shrink-0 px-2.5 py-2 rounded-lg border border-zinc-700 hover:border-blue-500 text-zinc-500 hover:text-blue-400 text-xs transition-colors">
+                  📎
+                </button>
+              </div>
+            </div>
+            <div id="saving-{{ ctrl.id }}" class="mt-1 text-xs text-zinc-600 hidden">Saving…</div>
           </div>
         </div>
-
-        <div class="flex flex-wrap gap-2 mb-3">
-          {% for status, label in [
-            ('compliant',     'Compliant'),
-            ('partial',       'Partial'),
-            ('non_compliant', 'Non-Compliant'),
-            ('not_applicable','N/A'),
-          ] %}
-          <button type="button"
-                  class="status-btn {% if req.status == status %}active-{{ status }}{% endif %}"
-                  onclick="setStatus({{ req.id }}, '{{ status }}', this)">
-            {{ label }}
-          </button>
-          {% endfor %}
-        </div>
-
-        <div class="{% if not req.evidence_note and not req.assessor_note %}hidden{% endif %} space-y-2"
-             id="notes-{{ req.id }}">
-          <textarea class="note-field" placeholder="Evidence / document reference…"
-                    id="evidence-{{ req.id }}" onblur="saveNotes({{ req.id }})">{{ req.evidence_note or '' }}</textarea>
-          <textarea class="note-field" placeholder="Assessor note…"
-                    id="assessor-{{ req.id }}" onblur="saveNotes({{ req.id }})">{{ req.assessor_note or '' }}</textarea>
-        </div>
-        <button type="button" onclick="toggleNotes({{ req.id }})"
-                class="text-xs text-zinc-600 hover:text-zinc-400 mt-1 transition-colors"
-                id="notes-toggle-{{ req.id }}">
-          {% if req.evidence_note or req.assessor_note %}Hide notes{% else %}+ Add evidence / notes{% endif %}
-        </button>
       </div>
       {% endfor %}
     </div>
-  </div>
+  </details>
   {% endfor %}
 
-  {# Section jump sidebar #}
-  <div class="fixed left-4 top-1/2 -translate-y-1/2 hidden xl:flex flex-col gap-1 z-30">
-    {% for sd in section_data %}
-    <a href="#section-{{ sd.section.code | replace('.','') | replace('_','') }}"
-       class="text-xs text-zinc-600 hover:text-zinc-300 transition-colors mono"
-       title="{{ sd.section.title }}">{{ sd.section.code }}</a>
-    {% endfor %}
+  {% if assessment.status == 'in_progress' %}
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-5 text-center">
+    <p class="text-sm text-zinc-400 mb-3">Assessed all controls? Mark as complete to generate your compliance report.</p>
+    <div class="flex justify-center gap-3">
+      <button onclick="completeAssessment()" class="px-6 py-2.5 rounded-lg bg-green-600 hover:bg-green-500 text-white font-bold text-sm transition-colors">Complete Assessment →</button>
+      <a href="/compliance/assessments/{{ assessment.id }}" class="px-5 py-2.5 rounded-lg border border-zinc-700 text-zinc-400 hover:border-zinc-500 font-semibold text-sm transition-colors">View Report</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<div id="toast" class="fixed bottom-5 right-5 px-4 py-2 rounded-lg text-sm font-semibold bg-green-700 text-white shadow-lg transform translate-y-10 opacity-0 transition-all duration-200 pointer-events-none z-50">✓ Saved</div>
+
+{# Evidence upload modal #}
+<div id="evidenceModal"
+     class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold text-white">📎 Attach Evidence File</h3>
+      <button onclick="closeEvidenceModal()" class="text-zinc-500 hover:text-white text-xl transition-colors">✕</button>
+    </div>
+    <form id="evidenceModalForm" enctype="multipart/form-data" class="space-y-3">
+      <input type="hidden" id="modal_control_id" name="control_ids" value=""/>
+      <div>
+        <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">File</label>
+        <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.txt,.zip"
+               class="w-full text-sm text-zinc-300 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-zinc-700 file:text-zinc-300 file:text-xs hover:file:bg-zinc-600 transition-colors"/>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Description (optional)</label>
+        <input type="text" name="description" placeholder="e.g. MFA policy document approved Jan 2025"
+               class="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-red-600 transition-colors"/>
+      </div>
+      <div id="evidenceStatus" class="hidden text-xs text-center py-2 rounded-lg"></div>
+      <div class="flex gap-2 pt-1">
+        <button type="submit"
+                class="flex-1 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-bold transition-colors">
+          Upload →
+        </button>
+        <button type="button" onclick="closeEvidenceModal()"
+                class="px-4 py-2.5 rounded-lg border border-zinc-700 hover:border-zinc-500 text-zinc-400 text-sm font-semibold transition-colors">
+          Cancel
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-const assessmentId = {{ assessment.id }};
-let answered = {{ answered }};
-let total = {{ total }};
+const ASSESSMENT_ID = {{ assessment.id }};
+let statusCounts = { compliant:0, partial:0, non_compliant:0, not_applicable:0 };
+let answeredCount = {{ answered }};
+const totalCount  = {{ total }};
 
-function showSaved(msg) {
-  const el = document.getElementById('save-indicator');
-  el.textContent = msg;
-  el.classList.remove('hidden');
-  clearTimeout(window._saveTimer);
-  window._saveTimer = setTimeout(() => el.classList.add('hidden'), 2000);
-}
+document.querySelectorAll('.ctrl-card').forEach(card => {
+  const cls = [...card.classList].find(c => c.startsWith('answered-') && c !== 'answered-not_assessed');
+  if (cls) { const s = cls.replace('answered-',''); if (statusCounts.hasOwnProperty(s)) statusCounts[s]++; }
+});
+updateScoreBanner();
 
-function setStatus(reqId, status, btn) {
-  const card = document.getElementById('req-' + reqId);
-  card.className = card.className.replace(
-    /\b(compliant|partial|non_compliant|not_applicable|not_assessed)\b/, status);
-  card.querySelectorAll('.status-btn').forEach(b => {
-    ['compliant','partial','non_compliant','not_applicable'].forEach(s => b.classList.remove('active-' + s));
+async function setStatus(controlId, status) {
+  const card = document.getElementById(`card-${controlId}`);
+  const notes = document.getElementById(`notes-${controlId}`);
+  ['compliant','partial','non_compliant','not_applicable'].forEach(s => {
+    document.getElementById(`btn-${controlId}-${s}`)?.classList.remove(`active-${s}`);
   });
-  btn.classList.add('active-' + status);
-  updateProgress(card, status);
-  if (status === 'non_compliant' || status === 'partial') {
-    document.getElementById('notes-' + reqId).classList.remove('hidden');
-  }
-  saveResponse(reqId, status,
-    document.getElementById('evidence-' + reqId)?.value || '',
-    document.getElementById('assessor-' + reqId)?.value || '');
+  document.getElementById(`btn-${controlId}-${status}`)?.classList.add(`active-${status}`);
+  const oldCls = [...card.classList].find(c => c.startsWith('answered-'));
+  const oldStatus = oldCls?.replace('answered-','');
+  card.classList.remove('answered-compliant','answered-partial','answered-non_compliant','answered-not_applicable','answered-not_assessed');
+  card.classList.add(`answered-${status}`);
+  if (status !== 'not_assessed') notes?.classList.remove('hidden');
+  if (oldStatus && statusCounts.hasOwnProperty(oldStatus)) statusCounts[oldStatus] = Math.max(0, statusCounts[oldStatus] - 1);
+  if (statusCounts.hasOwnProperty(status)) statusCounts[status]++;
+  const wasAnswered = oldStatus && oldStatus !== 'not_assessed';
+  if (!wasAnswered && status !== 'not_assessed') answeredCount++;
+  else if (wasAnswered && status === 'not_assessed') answeredCount = Math.max(0, answeredCount - 1);
+  updateProgress(); updateScoreBanner();
+  const ev = document.getElementById(`evidence-${controlId}`)?.value || '';
+  const an = document.getElementById(`assessor-${controlId}`)?.value || '';
+  await saveResponse(controlId, status, ev, an);
 }
 
-function updateProgress(card, status) {
-  const wasAnswered = !card.dataset.wasNotAssessed;
-  const isNowAnswered = status !== 'not_assessed';
-  if (!wasAnswered && isNowAnswered) { answered++; card.dataset.wasNotAssessed = ''; }
-  else if (wasAnswered && !isNowAnswered) { answered = Math.max(0, answered - 1); card.dataset.wasNotAssessed = 'true'; }
-  const pct = total > 0 ? (answered / total * 100) : 0;
+async function saveNotes(controlId) {
+  const card = document.getElementById(`card-${controlId}`);
+  const s = [...card.classList].find(c => c.startsWith('answered-') && c !== 'answered-not_assessed')?.replace('answered-','');
+  if (!s) return;
+  await saveResponse(controlId, s, document.getElementById(`evidence-${controlId}`)?.value||'', document.getElementById(`assessor-${controlId}`)?.value||'');
+}
+
+async function saveResponse(controlId, status, evidenceNote, assessorNote) {
+  const ind = document.getElementById(`saving-${controlId}`);
+  ind?.classList.remove('hidden');
+  try {
+    const r = await fetch(`/compliance/assessments/${ASSESSMENT_ID}/respond`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ control_id:controlId, requirement_id:controlId, status, evidence_note:evidenceNote, assessor_note:assessorNote })
+    });
+    if (r.status === 429) {
+      // Rate limited — wait 2 seconds and retry once automatically
+      await new Promise(res => setTimeout(res, 2000));
+      const retry = await fetch(`/compliance/assessments/${ASSESSMENT_ID}/respond`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ control_id:controlId, requirement_id:controlId, status, evidence_note:evidenceNote, assessor_note:assessorNote })
+      });
+      if (retry.ok) { showToast(); return; }
+      showToast('⚠ Save delayed — click again to retry', '#b45309');
+      return;
+    }
+    if (r.ok) showToast();
+  } catch(e) { console.error(e); } finally { ind?.classList.add('hidden'); }
+}
+
+function updateProgress() {
+  const pct = totalCount > 0 ? Math.round(answeredCount/totalCount*100) : 0;
   const bar = document.getElementById('progress-bar');
-  const txt = document.getElementById('progress-text');
-  if (bar) bar.style.width = pct + '%';
-  if (txt) txt.textContent = answered + '/' + total;
+  if (bar) bar.style.width = pct+'%';
+  const txt = document.getElementById('answered-count');
+  if (txt) txt.textContent = answeredCount;
 }
 
-function toggleNotes(reqId) {
-  const div = document.getElementById('notes-' + reqId);
-  const btn = document.getElementById('notes-toggle-' + reqId);
-  const hidden = div.classList.toggle('hidden');
-  btn.textContent = hidden ? '+ Add evidence / notes' : 'Hide notes';
+function updateScoreBanner() {
+  ['compliant','partial','non_compliant','not_applicable'].forEach(s => {
+    const el = document.getElementById(`count-${s}`);
+    if (el) el.textContent = statusCounts[s]||0;
+  });
+  const t = statusCounts.compliant + statusCounts.partial + statusCounts.non_compliant + statusCounts.not_applicable;
+  const score = t > 0 ? Math.round((statusCounts.compliant + statusCounts.not_applicable + statusCounts.partial*0.5)/t*100) : null;
+  const el = document.getElementById('overall-score');
+  if (el) el.textContent = score !== null ? score+'%' : '—';
 }
 
-function saveNotes(reqId) {
-  const card = document.getElementById('req-' + reqId);
-  const currentStatus = Array.from(card.classList)
-    .find(c => ['compliant','partial','non_compliant','not_applicable','not_assessed'].includes(c)) || 'not_assessed';
-  saveResponse(reqId, currentStatus,
-    document.getElementById('evidence-' + reqId)?.value || '',
-    document.getElementById('assessor-' + reqId)?.value || '');
+function showToast(msg, color) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg || '✓ Saved';
+  t.style.background = color || '#15803d';
+  t.style.opacity='1'; t.style.transform='translateY(0)';
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateY(10px)'; }, 1800);
 }
 
-function saveResponse(reqId, status, evidenceNote, assessorNote) {
-  showSaved('Saving…');
-  fetch(`/compliance/assessments/${assessmentId}/respond`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ requirement_id: reqId, status, evidence_note: evidenceNote, assessor_note: assessorNote })
-  })
-  .then(r => r.json())
-  .then(() => showSaved('Saved ✓'))
-  .catch(() => showSaved('Save failed'));
+async function completeAssessment() {
+  const unanswered = totalCount - answeredCount;
+  if (unanswered > 0 && !confirm(`${unanswered} control(s) still not assessed. Unassessed controls count as non-compliant. Continue?`)) return;
+  try {
+    await fetch(`/compliance/assessments/${ASSESSMENT_ID}/complete`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  } catch(e) {}
+  window.location.href = `/compliance/assessments/${ASSESSMENT_ID}`;
 }
+
+// ── Evidence upload modal ─────────────────────────────────────────────────────
+function openEvidenceModal(controlId) {
+  document.getElementById('modal_control_id').value = controlId;
+  document.getElementById('evidenceModalForm').reset();
+  document.getElementById('modal_control_id').value = controlId; // re-set after reset
+  document.getElementById('evidenceStatus').classList.add('hidden');
+  const modal = document.getElementById('evidenceModal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+function closeEvidenceModal() {
+  const modal = document.getElementById('evidenceModal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+document.getElementById('evidenceModalForm')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const formData = new FormData(e.target);
+  formData.append('assessment_id', ASSESSMENT_ID);
+  const statusEl = document.getElementById('evidenceStatus');
+  statusEl.textContent = 'Uploading…';
+  statusEl.className   = 'text-xs text-center py-2 rounded-lg bg-zinc-800 text-zinc-400';
+  statusEl.classList.remove('hidden');
+  try {
+    const r      = await fetch('/compliance/evidence/upload', { method:'POST', body: formData });
+    const result = await r.json();
+    if (r.ok) {
+      statusEl.textContent = '✓ ' + result.message;
+      statusEl.className   = 'text-xs text-center py-2 rounded-lg bg-green-900/30 text-green-400';
+      // Update the evidence input field with the filename
+      const ctrlId = document.getElementById('modal_control_id').value;
+      const evInput = document.getElementById(`evidence-${ctrlId}`);
+      if (evInput && !evInput.value) {
+        evInput.value = result.filename;
+      }
+      setTimeout(closeEvidenceModal, 1500);
+    } else {
+      statusEl.textContent = '✗ ' + (result.error || 'Upload failed');
+      statusEl.className   = 'text-xs text-center py-2 rounded-lg bg-red-900/30 text-red-400';
+    }
+  } catch(err) {
+    statusEl.textContent = '✗ Network error — please try again';
+    statusEl.className   = 'text-xs text-center py-2 rounded-lg bg-red-900/30 text-red-400';
+  }
+});
 </script>
 {% endblock %}

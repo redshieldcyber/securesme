@@ -3,9 +3,11 @@
 {% block title %}New Assessment — RedShield Compliance{% endblock %}
 
 {% block extra_styles %}
-  .input-field { width:100%; padding:.75rem 1rem; background:#18181b; border:1px solid #3f3f46; border-radius:.5rem; color:#fff; font-size:.875rem; transition:border-color .2s; outline:none; font-family:inherit; }
+  .input-field { width:100%; padding:.75rem 1rem; background:#18181b; border:1px solid #3f3f46; border-radius:.5rem; color:#fff; font-size:.875rem; outline:none; font-family:inherit; transition:border-color .2s; }
   .input-field:focus { border-color:#dc2626; box-shadow:0 0 0 3px rgba(220,38,38,.15); }
   .input-field::placeholder { color:#52525b; }
+  .fw-card { border:2px solid #3f3f46; border-radius:.75rem; padding:1rem; cursor:pointer; transition:all .15s; }
+  .fw-card:has(input:checked) { border-color:#dc2626; background:rgba(220,38,38,.06); }
 {% endblock %}
 
 {% block body %}
@@ -18,53 +20,117 @@
       <span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span>
     </span>
   </a>
-  <a href="/compliance/assessments" class="text-sm text-zinc-400 hover:text-white">← Assessments</a>
+  <a href="/compliance/assessments" class="text-sm text-zinc-400 hover:text-white transition-colors">← Assessments</a>
 </nav>
 
 <div class="max-w-2xl mx-auto px-4 py-12">
+
+  {# Dynamic title based on preselected framework #}
   <div class="mb-8">
-    <h1 class="text-2xl font-bold">New CBN Assessment</h1>
-    <p class="text-zinc-400 text-sm mt-1">CBN Cybersecurity Framework self-assessment (Section 2.5)</p>
+    <h1 class="text-2xl font-bold text-white" id="page-title">
+      {% if preselect_fw and org_frameworks %}
+        {% for fw in org_frameworks %}{% if fw.id == preselect_fw %}New {{ fw.name }} Assessment{% endif %}{% endfor %}
+      {% else %}New Compliance Assessment{% endif %}
+    </h1>
+    <p class="text-zinc-400 text-sm mt-1" id="page-desc">
+      {% if preselect_fw and org_frameworks %}
+        {% for fw in org_frameworks %}{% if fw.id == preselect_fw %}{{ fw.name }} v{{ fw.version }} self-assessment{% endif %}{% endfor %}
+      {% else %}Select a framework and create a new self-assessment{% endif %}
+    </p>
   </div>
 
   {% if error %}
   <div class="mb-5 p-4 rounded-lg bg-red-900/40 border border-red-700 text-red-300 text-sm">{{ error }}</div>
   {% endif %}
 
+  {% if not org_frameworks %}
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-10 text-center">
+    <div class="text-4xl mb-3">🔒</div>
+    <h3 class="font-semibold text-zinc-300 mb-1">No frameworks activated</h3>
+    <p class="text-zinc-500 text-sm mb-4">You need to activate at least one compliance framework before creating an assessment.</p>
+    <a href="/compliance/frameworks" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
+      Activate a Framework →
+    </a>
+  </div>
+  {% else %}
+
   <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
     <form method="POST" action="/compliance/assessments/new" class="space-y-5">
 
+      {# Framework selector #}
       <div>
-        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Assessment Name *</label>
-        <input type="text" name="name" required class="input-field"
-               placeholder="e.g. Annual CBN Assessment 2025 / Q1 2025 Quarterly Review"/>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Framework *</label>
+        {% if org_frameworks | length == 1 %}
+          {# Only one framework — hidden field, show as badge #}
+          <input type="hidden" name="framework_id" value="{{ org_frameworks[0].id }}"/>
+          <div class="flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-800">
+            <span class="text-xs font-bold px-2 py-0.5 rounded
+              {% if org_frameworks[0].code == 'CBN' %}bg-red-600/20 text-red-400
+              {% elif org_frameworks[0].code == 'ISO27001' %}bg-blue-600/20 text-blue-400
+              {% elif org_frameworks[0].code == 'NIST_CSF' %}bg-sky-600/20 text-sky-400
+              {% elif org_frameworks[0].code == 'NDPA' %}bg-green-600/20 text-green-400
+              {% else %}bg-zinc-700 text-zinc-300{% endif %}">
+              {{ org_frameworks[0].code }}
+            </span>
+            <span class="text-sm text-zinc-200">{{ org_frameworks[0].name }}</span>
+            <span class="text-xs text-zinc-500 ml-auto">v{{ org_frameworks[0].version }}</span>
+          </div>
+        {% else %}
+          {# Multiple frameworks — dropdown #}
+          <select name="framework_id" required class="input-field" id="fw-select"
+                  onchange="updatePageTitle(this)">
+            <option value="">— Select framework —</option>
+            {% for fw in org_frameworks %}
+            <option value="{{ fw.id }}"
+                    data-name="{{ fw.name }}"
+                    data-code="{{ fw.code }}"
+                    data-version="{{ fw.version }}"
+                    {% if fw.id == preselect_fw %}selected{% endif %}>
+              {{ fw.code }} — {{ fw.name }} (v{{ fw.version }})
+            </option>
+            {% endfor %}
+          </select>
+        {% endif %}
       </div>
 
+      {# Assessment name #}
+      <div>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Assessment Name *</label>
+        <input type="text" name="name" required class="input-field" id="assessment-name"
+               placeholder="e.g. Annual ISO 27001 Assessment 2025 / Q2 CBN Review"/>
+      </div>
+
+      {# Assessment type — dynamic options based on framework #}
       <div>
         <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Assessment Type</label>
         <select name="assessment_type" class="input-field">
-          <option value="annual">Annual (Full CBN Self-Assessment)</option>
+          <option value="annual">Annual Assessment</option>
           <option value="quarterly">Quarterly Review</option>
-          <option value="pre_exam">Pre-CBN Examination</option>
           <option value="gap">Gap Analysis</option>
+          <option value="pre_audit">Pre-Audit / Pre-Examination</option>
+          <option value="interim">Interim Review</option>
         </select>
       </div>
 
+      {# Notes #}
       <div>
         <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1.5">Notes (optional)</label>
         <textarea name="notes" rows="3" class="input-field resize-none"
                   placeholder="Scope, assumptions, or context for this assessment…"></textarea>
       </div>
 
-      <div class="rounded-lg bg-zinc-800/50 border border-zinc-700 p-4 text-sm text-zinc-400">
+      {# Framework info box — updates dynamically #}
+      <div id="fw-info" class="rounded-lg bg-zinc-800/50 border border-zinc-700 p-4 text-sm text-zinc-400">
         <div class="font-semibold text-zinc-300 mb-2">What this covers:</div>
-        <ul class="space-y-1">
-          <li>✓ All 7 CBN Framework sections + Appendices I–VII</li>
-          <li>✓ 80+ individual compliance requirements</li>
-          <li>✓ Automatic gap identification from non-compliant responses</li>
-          <li>✓ Weighted scoring per section</li>
-          <li>✓ CBN-ready submission report</li>
-        </ul>
+        <div id="fw-info-body">
+          {% if preselect_fw and org_frameworks %}
+            {% for fw in org_frameworks %}{% if fw.id == preselect_fw %}
+              {{ fw.name }} v{{ fw.version }} — {{ fw.description }}
+            {% endif %}{% endfor %}
+          {% else %}
+          Select a framework above to see details.
+          {% endif %}
+        </div>
       </div>
 
       <div class="flex gap-3 pt-2">
@@ -79,5 +145,41 @@
       </div>
     </form>
   </div>
+  {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const FW_INFO = {
+  {% if org_frameworks %}
+  {% for fw in org_frameworks %}
+  {{ fw.id }}: {
+    name: {{ fw.name | tojson }},
+    code: {{ fw.code | tojson }},
+    version: {{ fw.version | tojson }},
+    description: {{ (fw.description or '') | tojson }},
+  },
+  {% endfor %}
+  {% endif %}
+};
+
+function updatePageTitle(sel) {
+  const fw = FW_INFO[sel.value];
+  if (!fw) return;
+  document.getElementById('page-title').textContent = 'New ' + fw.name + ' Assessment';
+  document.getElementById('page-desc').textContent = fw.name + ' v' + fw.version + ' self-assessment';
+  document.getElementById('fw-info-body').textContent = fw.name + ' v' + fw.version + ' — ' + (fw.description || '');
+  // Suggest a name
+  const nameEl = document.getElementById('assessment-name');
+  if (!nameEl.value) {
+    const year = new Date().getFullYear();
+    nameEl.placeholder = `e.g. Annual ${fw.code} Assessment ${year}`;
+  }
+}
+
+// Run on load if pre-selected
+const sel = document.getElementById('fw-select');
+if (sel && sel.value) updatePageTitle(sel);
+</script>
 {% endblock %}

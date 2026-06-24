@@ -10,7 +10,7 @@ services:
   web:
     build: .
     restart: always
-    command: sh -c "python init_db.py && gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 120 --access-logfile - app:app"
+    command: sh -c "python init_db.py && gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 120 --access-logfile - 'app:create_app()'"    
     env_file:
       - .env
     environment:
@@ -24,10 +24,10 @@ services:
       - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
       - STRIPE_PRICE_ID=${STRIPE_PRICE_ID}
-      - STRIPE_SUCCESS_URL=${STRIPE_SUCCESS_URL:-http://localhost:8000/billing/success}
-      - STRIPE_CANCEL_URL=${STRIPE_CANCEL_URL:-http://localhost:8000/dashboard}
+      - STRIPE_SUCCESS_URL=${STRIPE_SUCCESS_URL:-http://localhost:8800/billing/success}
+      - STRIPE_CANCEL_URL=${STRIPE_CANCEL_URL:-http://localhost:8800/dashboard}
     ports:
-      - "8000:5000"
+      - "8800:5000"
     volumes:
       - ./data:/app/data
     depends_on:

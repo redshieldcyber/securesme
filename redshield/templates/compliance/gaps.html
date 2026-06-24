@@ -1,86 +1,141 @@
 {% extends "base.html" %}
+{% from "compliance/base_compliance.html" import compliance_topnav, compliance_subnav %}
 
-{% block title %}Compliance Gaps — RedShield Cyber{% endblock %}
+{% block title %}Compliance Gaps — RedShield{% endblock %}
 
 {% block extra_styles %}
-  .input-f { width:100%; padding:.5rem .75rem; background:#18181b; border:1px solid #3f3f46; border-radius:.375rem; color:#fff; font-size:.8125rem; outline:none; font-family:inherit; }
+  .input-f { width:100%; padding:.5rem .75rem; background:#18181b; border:1px solid #3f3f46; border-radius:.375rem; color:#fff; font-size:.8125rem; outline:none; font-family:inherit; transition:border-color .15s; }
   .input-f:focus { border-color:#dc2626; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .fade-up { animation: fadeUp .3s ease both; }
 {% endblock %}
 
 {% block body %}
-<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
-  <a href="/" class="flex items-center gap-2">
-    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
-      <span class="text-white font-bold text-xs">RS</span>
-    </div>
-    <span class="text-xl font-bold">
-      <span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span>
-    </span>
-  </a>
-  <a href="/compliance/" class="text-sm text-zinc-400 hover:text-white">← Compliance</a>
-</nav>
+{{ compliance_topnav(back_href='/compliance/', back_label='← Compliance') }}
+{{ compliance_subnav() }}
 
 <div class="max-w-6xl mx-auto px-4 py-8">
-  <div class="flex items-center justify-between mb-6">
+
+  {# Header + filters #}
+  <div class="flex items-start justify-between mb-6 flex-wrap gap-4 fade-up">
     <div>
-      <h1 class="text-2xl font-bold">Compliance Gaps</h1>
-      <p class="text-zinc-400 text-sm mt-0.5">Track and remediate non-compliant requirements</p>
+      <h1 class="text-2xl font-bold text-white">Compliance Gaps</h1>
+      <p class="text-zinc-400 text-sm mt-0.5">Track and remediate non-compliant controls across all frameworks</p>
     </div>
-    <div class="flex rounded-lg border border-zinc-700 overflow-hidden text-sm">
-      {% for s, label in [('open','Open'),('in_progress','In Progress'),('resolved','Resolved'),('','All')] %}
-      <a href="/compliance/gaps{% if s %}?status={{ s }}{% endif %}"
-         class="px-3 py-1.5 {% if filter_status == s %}bg-red-600 text-white{% else %}text-zinc-400 hover:text-white hover:bg-zinc-800{% endif %} transition-colors">
-        {{ label }}
-      </a>
-      {% endfor %}
+    <div class="flex items-center gap-3 flex-wrap">
+      {# Framework filter #}
+      {% if org_frameworks and org_frameworks | length > 1 %}
+      <div class="flex rounded-lg border border-zinc-700 overflow-hidden text-xs">
+        <a href="/compliance/gaps{% if filter_status %}?status={{ filter_status }}{% endif %}"
+           class="px-3 py-1.5 {% if not active_framework %}bg-zinc-700 text-white{% else %}text-zinc-400 hover:text-white hover:bg-zinc-800{% endif %} transition-colors">
+          All
+        </a>
+        {% for fw in org_frameworks %}
+        <a href="/compliance/gaps?framework={{ fw.code }}{% if filter_status %}&status={{ filter_status }}{% endif %}"
+           class="px-3 py-1.5 {% if active_framework == fw.code %}bg-zinc-700 text-white{% else %}text-zinc-400 hover:text-white hover:bg-zinc-800{% endif %} transition-colors">
+          {{ fw.code }}
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {# Status filter #}
+      <div class="flex rounded-lg border border-zinc-700 overflow-hidden text-xs">
+        {% for s, label in [('open','Open'),('in_progress','In Progress'),('resolved','Resolved'),('','All')] %}
+        <a href="/compliance/gaps?status={{ s }}{% if active_framework %}&framework={{ active_framework }}{% endif %}"
+           class="px-3 py-1.5 {% if filter_status == s %}bg-red-600 text-white{% else %}text-zinc-400 hover:text-white hover:bg-zinc-800{% endif %} transition-colors">
+          {{ label }}
+        </a>
+        {% endfor %}
+      </div>
     </div>
   </div>
 
-  <div class="grid grid-cols-4 gap-4 mb-6">
-    {% for risk, color in [('critical','red'),('high','orange'),('medium','amber'),('low','green')] %}
-    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-      <div class="text-xs text-zinc-500 uppercase tracking-wider">{{ risk }}</div>
-      <div class="text-2xl font-bold text-{{ color }}-400 mt-1">
-        {{ gaps | selectattr('risk_level', 'eq', risk) | list | length }}
-      </div>
+  {# Risk summary cards #}
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6 fade-up">
+    {% for risk, color in [('high','red'),('medium','amber'),('low','green'),('critical','orange')] %}
+    {% set count = gaps | selectattr('risk_level','eq',risk) | list | length %}
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
+      <div class="text-xs text-zinc-500 uppercase tracking-wider mb-1">{{ risk }}</div>
+      <div class="text-2xl font-bold text-{{ color }}-400">{{ count }}</div>
     </div>
     {% endfor %}
   </div>
 
+  {# Gaps list #}
   {% if gaps %}
   <div class="space-y-3">
     {% for gap in gaps %}
-    <div class="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden fade-up"
+         style="animation-delay:{{ loop.index0 * 0.03 }}s">
+
+      {# Gap header row #}
       <div class="p-4 flex items-start gap-4">
-        <span class="text-xs px-2 py-1 rounded font-semibold flex-shrink-0
+
+        {# Risk badge #}
+        <span class="text-xs px-2 py-1 rounded font-bold flex-shrink-0 mt-0.5
           {% if gap.risk_level == 'critical' %}bg-red-900/50 text-red-400 border border-red-800
           {% elif gap.risk_level == 'high' %}bg-orange-900/50 text-orange-400 border border-orange-800
           {% elif gap.risk_level == 'medium' %}bg-amber-900/50 text-amber-400 border border-amber-800
           {% else %}bg-zinc-800 text-zinc-400 border border-zinc-700{% endif %}">
           {{ gap.risk_level | upper }}
         </span>
+
         <div class="flex-1 min-w-0">
-          <div class="font-semibold text-white">{{ gap.req_title }}</div>
-          <div class="text-xs text-zinc-500 mono mt-0.5">{{ gap.ref_code }} · {{ gap.section_title }}</div>
-          {% if gap.gap_description %}
-          <p class="text-sm text-zinc-400 mt-1">{{ gap.gap_description }}</p>
-          {% endif %}
-          {% if gap.owner or gap.target_date %}
-          <div class="flex gap-4 mt-2 text-xs text-zinc-500">
-            {% if gap.owner %}<span>Owner: <span class="text-zinc-300">{{ gap.owner }}</span></span>{% endif %}
-            {% if gap.target_date %}<span>Target: <span class="text-zinc-300">{{ gap.target_date }}</span></span>{% endif %}
+          <div class="flex items-center gap-2 flex-wrap mb-0.5">
+            <span class="font-semibold text-white">{{ gap.req_title }}</span>
+            {# Framework badge #}
+            {% if gap.framework_code %}
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded
+              {% if gap.framework_code == 'CBN' %}bg-red-600/20 text-red-400
+              {% elif gap.framework_code == 'ISO27001' %}bg-blue-600/20 text-blue-400
+              {% elif gap.framework_code == 'NIST_CSF' %}bg-sky-600/20 text-sky-400
+              {% elif gap.framework_code == 'NDPA' %}bg-green-600/20 text-green-400
+              {% elif gap.framework_code == 'PCI_DSS' %}bg-purple-600/20 text-purple-400
+              {% else %}bg-zinc-700 text-zinc-400{% endif %}">
+              {{ gap.framework_code }}
+            </span>
+            {% endif %}
           </div>
+          <div class="text-xs text-zinc-500 font-mono mt-0.5">{{ gap.ref_code }} · {{ gap.section_title }}</div>
+
+          {% if gap.gap_description %}
+          <p class="text-sm text-zinc-400 mt-1.5">{{ gap.gap_description }}</p>
           {% endif %}
+
+          {# Metadata row #}
+          <div class="flex flex-wrap gap-4 mt-2 text-xs text-zinc-500">
+            {% if gap.owner %}
+            <span>👤 <span class="text-zinc-300">{{ gap.owner }}</span></span>
+            {% endif %}
+            {% if gap.target_date %}
+            <span>🎯 Target: <span class="text-zinc-300">{{ gap.target_date }}</span></span>
+            {% endif %}
+            {% if gap.due_date %}
+            {% set overdue = gap.due_date < today if today else false %}
+            <span class="{% if overdue %}text-red-400 font-semibold{% endif %}">
+              ⏰ Due: <span>{{ gap.due_date }}</span>{% if overdue %} ⚠ OVERDUE{% endif %}
+            </span>
+            {% endif %}
+            {% if gap.created_at %}
+            <span>📅 Created: {{ gap.created_at[:10] }}</span>
+            {% endif %}
+          </div>
+
           {% if gap.remediation_plan %}
-          <p class="text-xs text-zinc-500 mt-1 italic">Plan: {{ gap.remediation_plan[:150] }}{% if gap.remediation_plan|length > 150 %}…{% endif %}</p>
+          <p class="text-xs text-zinc-500 mt-1.5 italic line-clamp-2">
+            📋 {{ gap.remediation_plan[:160] }}{% if gap.remediation_plan|length > 160 %}…{% endif %}
+          </p>
           {% endif %}
         </div>
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="text-xs px-2 py-0.5 rounded border
+
+        {# Status + actions #}
+        <div class="flex flex-col items-end gap-2 flex-shrink-0">
+          <span class="text-xs px-2 py-0.5 rounded border font-semibold
             {% if gap.status == 'resolved' %}border-green-700 text-green-400
             {% elif gap.status == 'in_progress' %}border-blue-700 text-blue-400
             {% else %}border-zinc-700 text-zinc-500{% endif %}">
-            {{ gap.status | replace('_',' ') }}
+            {{ gap.status | replace('_',' ') | upper }}
           </span>
           <button onclick="toggleEdit({{ gap.id }})"
                   class="text-xs text-zinc-500 hover:text-white px-2 py-1 border border-zinc-700 rounded hover:border-zinc-500 transition-colors">
@@ -89,58 +144,114 @@
         </div>
       </div>
 
-      <form id="edit-{{ gap.id }}" class="hidden border-t border-zinc-800 p-4 bg-zinc-800/50"
-            method="POST" action="/compliance/gaps/{{ gap.id }}/update">
-        <div class="grid grid-cols-2 gap-3 mb-3">
+      {# Inline edit form #}
+      <form id="edit-{{ gap.id }}"
+            class="hidden border-t border-zinc-800 p-4 bg-zinc-800/30"
+            method="POST"
+            action="/compliance/gaps/{{ gap.id }}/update">
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
           <div>
             <label class="text-xs text-zinc-500 block mb-1">Owner</label>
-            <input name="owner" type="text" class="input-f" value="{{ gap.owner or '' }}" placeholder="Name / team"/>
+            <input name="owner" type="text" class="input-f"
+                   value="{{ gap.owner or '' }}" placeholder="Name or team"/>
+          </div>
+          <div>
+            <label class="text-xs text-zinc-500 block mb-1">Status</label>
+            <select name="status" class="input-f">
+              {% for s in ['open','in_progress','resolved'] %}
+              <option value="{{ s }}" {% if gap.status == s %}selected{% endif %}>
+                {{ s | replace('_',' ') | title }}
+              </option>
+              {% endfor %}
+            </select>
           </div>
           <div>
             <label class="text-xs text-zinc-500 block mb-1">Target Date</label>
-            <input name="target_date" type="date" class="input-f" value="{{ gap.target_date or '' }}"/>
+            <input name="target_date" type="date" class="input-f"
+                   value="{{ gap.target_date or '' }}"/>
+          </div>
+          <div>
+            <label class="text-xs text-zinc-500 block mb-1 flex items-center gap-1">
+              SLA Due Date
+              <span class="text-zinc-600 font-normal">(reminder sent when overdue)</span>
+            </label>
+            <input name="due_date" type="date" class="input-f"
+                   value="{{ gap.due_date or '' }}"/>
           </div>
         </div>
+
         <div class="mb-3">
+          <label class="text-xs text-zinc-500 block mb-1">Gap Description</label>
+          <textarea name="gap_description" class="input-f resize-none" rows="2"
+                    placeholder="Describe the gap in detail…">{{ gap.gap_description or '' }}</textarea>
+        </div>
+
+        <div class="mb-4">
           <label class="text-xs text-zinc-500 block mb-1">Remediation Plan</label>
-          <textarea name="remediation_plan" class="input-f resize-none" rows="2">{{ gap.remediation_plan or '' }}</textarea>
+          <textarea name="remediation_plan" class="input-f resize-none" rows="3"
+                    placeholder="Step-by-step plan to resolve this gap…">{{ gap.remediation_plan or '' }}</textarea>
         </div>
-        <div class="mb-3">
-          <label class="text-xs text-zinc-500 block mb-1">Status</label>
-          <select name="status" class="input-f">
-            {% for s in ['open','in_progress','resolved'] %}
-            <option value="{{ s }}" {% if gap.status == s %}selected{% endif %}>{{ s | replace('_',' ') | title }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <input type="hidden" name="gap_description" value="{{ gap.gap_description or '' }}"/>
+
         <div class="flex gap-2">
           <button type="submit"
-                  class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition-colors">
-            Save
+                  class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-colors">
+            Save Changes
           </button>
           <button type="button" onclick="toggleEdit({{ gap.id }})"
                   class="px-4 py-1.5 rounded-lg border border-zinc-700 text-zinc-400 text-xs hover:border-zinc-500 transition-colors">
             Cancel
           </button>
+          {# Link to evidence upload for this gap's control #}
+          <a href="/compliance/evidence?gap={{ gap.id }}"
+             class="px-4 py-1.5 rounded-lg border border-zinc-600/40 text-zinc-400 text-xs hover:border-zinc-500 transition-colors ml-auto">
+            📎 Attach Evidence
+          </a>
         </div>
       </form>
     </div>
     {% endfor %}
   </div>
+
   {% else %}
-  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-12 text-center">
-    <h3 class="font-semibold text-zinc-300 mb-1">No gaps found</h3>
-    <p class="text-zinc-500 text-sm">Complete an assessment to identify compliance gaps.</p>
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 p-14 text-center fade-up">
+    <div class="text-5xl mb-4">✅</div>
+    <h3 class="font-semibold text-zinc-300 text-lg mb-1">No gaps found</h3>
+    <p class="text-zinc-500 text-sm">
+      {% if filter_status == 'open' %}No open gaps — all controls are compliant or in progress.
+      {% elif filter_status == 'resolved' %}No resolved gaps yet.
+      {% else %}Complete an assessment to automatically identify compliance gaps.{% endif %}
+    </p>
+    {% if filter_status != '' %}
+    <a href="/compliance/assessments/new"
+       class="inline-block mt-4 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
+      + New Assessment
+    </a>
+    {% endif %}
   </div>
   {% endif %}
+
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-  function toggleEdit(id) {
-    document.getElementById('edit-' + id).classList.toggle('hidden');
+const today = new Date().toISOString().split('T')[0];
+
+function toggleEdit(id) {
+  const form = document.getElementById('edit-' + id);
+  form.classList.toggle('hidden');
+  if (!form.classList.contains('hidden')) {
+    form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+}
+
+// Highlight overdue due dates
+document.querySelectorAll('input[name="due_date"]').forEach(inp => {
+  if (inp.value && inp.value < today) {
+    inp.classList.add('border-red-600');
+    inp.style.color = '#f87171';
+  }
+});
 </script>
 {% endblock %}

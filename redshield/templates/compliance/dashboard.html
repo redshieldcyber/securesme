@@ -1,190 +1,346 @@
 {% extends "base.html" %}
 {% from "compliance/base_compliance.html" import compliance_topnav, compliance_subnav %}
 
-{% block title %}Compliance — RedShield Cyber{% endblock %}
+{% block title %}Compliance OS — RedShield{% endblock %}
 
 {% block extra_styles %}
   @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
   .fade-up { animation: fadeUp .4s ease both; }
+  .score-ring { stroke-dasharray:251; stroke-linecap:round; transform:rotate(-90deg); transform-origin:50% 50%; transition:stroke-dashoffset 1.2s ease; }
+  .fw-tab { transition:all .15s; border-bottom:2px solid transparent; }
+  .fw-tab.active { border-bottom-color:#ef4444; color:#fff; }
 {% endblock %}
 
 {% block body %}
-{{ compliance_topnav(back_href='/dashboard', back_label='← Dashboard', extra_links=[
-  ('/logout', 'Logout')
-]) }}
-<div class="flex items-center gap-3 px-6 py-2 border-b border-zinc-800 bg-zinc-950 sticky top-16 z-30">
-  <span class="px-2 py-1 rounded-full text-xs font-bold bg-green-600/20 text-green-400 border border-green-600/30">COMPLIANCE READY</span>
-</div>
+{{ compliance_topnav(back_href='/dashboard', back_label='← Dashboard') }}
 {{ compliance_subnav() }}
 
 <div class="max-w-7xl mx-auto px-4 py-8">
 
-  <div class="mb-8 fade-up">
-    <h1 class="text-2xl font-bold text-white">CBN Cybersecurity Framework</h1>
-    <p class="text-zinc-400 text-sm mt-1">Compliance dashboard — {{ user.org_name }}</p>
-  </div>
-
-  {# Alert banners #}
+  {# ── Alert banners ────────────────────────────────────────────────── #}
   {% if summary.overdue_incidents > 0 %}
   <div class="mb-4 p-4 rounded-lg bg-red-900/40 border border-red-600 flex items-center gap-3 fade-up">
     <span class="text-red-400 text-xl flex-shrink-0">⚠</span>
     <div>
-      <span class="font-bold text-red-300">{{ summary.overdue_incidents }} incident(s) overdue for CBN notification.</span>
-      <span class="text-red-400 text-sm ml-2">CBN requires notification within 24 hours of detection.</span>
+      <span class="font-bold text-red-300">{{ summary.overdue_incidents }} incident(s) overdue for regulatory notification.</span>
+      <span class="text-red-400 text-sm ml-2">Notification required within 24 hours of detection.</span>
     </div>
-    <a href="/compliance/incidents" class="ml-auto text-sm text-red-400 hover:text-red-300 font-semibold whitespace-nowrap">View</a>
+    <a href="/compliance/incidents" class="ml-auto text-sm text-red-400 hover:text-red-300 font-semibold whitespace-nowrap">View →</a>
   </div>
   {% endif %}
 
   {% if summary.issc_meeting_due %}
   <div class="mb-4 p-4 rounded-lg bg-amber-900/30 border border-amber-600/50 flex items-center gap-3 fade-up">
-    <span class="text-amber-300 font-semibold">ISSC quarterly meeting is due.</span>
-    <a href="/compliance/issc/new" class="ml-auto text-sm text-amber-400 hover:text-amber-300 font-semibold whitespace-nowrap">Schedule</a>
+    <span class="text-amber-400 text-xl flex-shrink-0">⏰</span>
+    <span class="text-amber-300 font-semibold">ISSC quarterly meeting is due this quarter.</span>
+    <a href="/compliance/issc/new" class="ml-auto text-sm text-amber-400 hover:text-amber-300 font-semibold whitespace-nowrap">Schedule →</a>
   </div>
   {% endif %}
 
-  {# Score hero #}
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-8">
-    <div class="lg:col-span-2 rounded-xl border border-zinc-800 bg-zinc-900 p-6 fade-up">
-      <div class="flex items-start justify-between mb-4">
-        <div>
-          <div class="text-xs text-zinc-500 uppercase tracking-wider mb-1">Latest Compliance Score</div>
-          {% if summary.latest_assessment %}
-          <div class="text-5xl font-bold
-            {% if summary.latest_assessment.overall_score >= 80 %}text-green-400
-            {% elif summary.latest_assessment.overall_score >= 50 %}text-amber-400
-            {% else %}text-red-400{% endif %}">
-            {{ summary.latest_assessment.overall_score | int }}%
-          </div>
-          <div class="text-zinc-400 text-sm mt-1">{{ summary.latest_assessment.name }}</div>
-          <div class="text-zinc-500 text-xs mt-0.5">Completed {{ summary.latest_assessment.completed_at[:10] if summary.latest_assessment.completed_at else '—' }}</div>
-          {% else %}
-          <div class="text-4xl font-bold text-zinc-600">—</div>
-          <div class="text-zinc-500 text-sm mt-1">No assessment completed yet</div>
-          {% endif %}
-        </div>
-        <a href="/compliance/assessments/new" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">+ New Assessment</a>
-      </div>
-      {% if summary.latest_assessment %}
-      <div class="w-full h-3 bg-zinc-800 rounded-full overflow-hidden">
-        <div class="h-full rounded-full transition-all
-          {% if summary.latest_assessment.overall_score >= 80 %}bg-green-500
-          {% elif summary.latest_assessment.overall_score >= 50 %}bg-amber-500
-          {% else %}bg-red-500{% endif %}"
-          style="width:{{ summary.latest_assessment.overall_score }}%"></div>
-      </div>
-      <div class="flex justify-between text-xs text-zinc-600 mt-1">
-        <span>0%</span><span>Non-Compliant &lt;50%</span><span>Partial 50–79%</span><span>100%</span>
-      </div>
-      {% endif %}
+  {# ── Page header ──────────────────────────────────────────────────── #}
+  <div class="flex items-start justify-between mb-6 fade-up">
+    <div>
+      <h1 class="text-2xl font-bold text-white">Compliance OS</h1>
+      <p class="text-zinc-400 text-sm mt-1">{{ user.org_name }}</p>
     </div>
-
-    <div class="space-y-3 fade-up" style="animation-delay:.05s">
-      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between">
-        <div>
-          <div class="text-xs text-zinc-500 uppercase tracking-wider">Open Gaps</div>
-          <div class="text-2xl font-bold {% if summary.total_open_gaps > 0 %}text-amber-400{% else %}text-green-400{% endif %}">
-            {{ summary.total_open_gaps }}
-          </div>
-        </div>
-        <a href="/compliance/gaps" class="text-sm text-zinc-400 hover:text-white">View</a>
-      </div>
-      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between">
-        <div>
-          <div class="text-xs text-zinc-500 uppercase tracking-wider">CTI This Month</div>
-          <div class="text-sm font-semibold mt-0.5
-            {% if summary.cti_this_month and summary.cti_this_month.submitted_to_cbn %}text-green-400
-            {% elif summary.cti_this_month %}text-amber-400
-            {% else %}text-red-400{% endif %}">
-            {% if summary.cti_this_month and summary.cti_this_month.submitted_to_cbn %}Submitted
-            {% elif summary.cti_this_month %}Draft (not sent)
-            {% else %}Not started{% endif %}
-          </div>
-        </div>
-        <a href="/compliance/cti" class="text-sm text-zinc-400 hover:text-white">View</a>
-      </div>
-      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex items-center justify-between">
-        <div>
-          <div class="text-xs text-zinc-500 uppercase tracking-wider">Board Reports</div>
-          <div class="text-2xl font-bold text-zinc-300">{{ summary.board_reports_count }}</div>
-        </div>
-        <a href="/compliance/board-reports" class="text-sm text-zinc-400 hover:text-white">View</a>
-      </div>
+    <div class="flex gap-2">
+      <a href="/compliance/frameworks" class="px-4 py-2 rounded-lg border border-zinc-700 hover:border-zinc-500 text-zinc-300 text-sm font-semibold transition-colors">
+        + Frameworks
+      </a>
+      <a href="/compliance/unified" class="px-4 py-2 rounded-lg border border-blue-700 hover:bg-blue-600 hover:text-white text-blue-400 text-sm font-semibold transition-colors">
+        Unified View →
+      </a>
     </div>
   </div>
 
-  {# Quick actions #}
-  <h2 class="text-base font-semibold text-zinc-300 mb-4 fade-up">Quick Actions</h2>
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-    {% for href, label, desc in [
-      ('/compliance/assessments/new', 'New Assessment', 'Start CBN self-assessment'),
-      ('/compliance/incidents/new',   'Report Incident', 'Log & notify CBN within 24h'),
-      ('/compliance/issc/new',        'ISSC Meeting',    'Record quarterly meeting'),
-      ('/compliance/cti/new',         'CTI Report',      'Submit monthly threat report'),
-    ] %}
-    <a href="{{ href }}" class="rounded-xl border border-zinc-700 hover:border-zinc-500 bg-zinc-900 hover:bg-zinc-800 p-4 transition-all fade-up">
-      <div class="text-sm font-semibold text-white mb-1">{{ label }}</div>
-      <div class="text-xs text-zinc-500">{{ desc }}</div>
+  {# ── No frameworks — onboarding prompt ───────────────────────────── #}
+  {% if not org_frameworks %}
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-16 text-center fade-up">
+    <div class="text-5xl mb-4">🛡</div>
+    <h3 class="font-semibold text-zinc-300 text-lg mb-2">No frameworks activated yet</h3>
+    <p class="text-zinc-500 text-sm mb-5">Complete your organisation profile to get personalised framework recommendations.</p>
+    <a href="/compliance/onboarding" class="px-5 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
+      Start Setup →
     </a>
+  </div>
+
+  {% else %}
+
+  {# ── Framework tabs ───────────────────────────────────────────────── #}
+  {% if org_frameworks|length > 1 %}
+  <div class="flex gap-1 border-b border-zinc-800 mb-6 overflow-x-auto fade-up">
+    <button onclick="showFw('all')" id="tab-all"
+            class="fw-tab px-4 py-2 text-sm font-semibold text-zinc-400 hover:text-white whitespace-nowrap active">
+      All Frameworks
+    </button>
+    {% for fw in org_frameworks %}
+    <button onclick="showFw('{{ fw.code }}')" id="tab-{{ fw.code }}"
+            class="fw-tab px-4 py-2 text-sm font-semibold text-zinc-400 hover:text-white whitespace-nowrap">
+      {{ fw.code }}{% if fw.is_primary %} ⭐{% endif %}
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {# ── Per-framework score cards ─────────────────────────────────────── #}
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-{{ [org_frameworks|length, 3]|min }} gap-5 mb-8" id="fw-cards">
+    {% for fw in org_frameworks %}
+
+    {% set accent =
+      'red'    if fw.code == 'CBN'      else
+      'blue'   if fw.code == 'ISO27001' else
+      'purple' if fw.code == 'PCI_DSS'  else
+      'green'  if fw.code == 'NDPA'     else
+      'amber'  if fw.code == 'ISO31000' else
+      'sky'    if fw.code == 'NIST_CSF' else 'zinc' %}
+
+    <div class="fw-card rounded-xl border border-zinc-800 bg-zinc-900 p-5 fade-up" data-fw="{{ fw.code }}">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <div class="flex items-center gap-2 mb-0.5">
+            <span class="text-xs font-bold px-2 py-0.5 rounded
+              bg-{{ accent }}-600/20 text-{{ accent }}-400">{{ fw.code }}</span>
+            {% if fw.is_primary %}
+            <span class="text-xs text-zinc-500">Primary</span>
+            {% endif %}
+          </div>
+          <div class="font-semibold text-white text-sm">{{ fw.name }}</div>
+          <div class="text-xs text-zinc-500">v{{ fw.version }}</div>
+        </div>
+
+        {# Animated score ring #}
+        <div class="relative w-14 h-14 flex-shrink-0" id="ring-container-{{ fw.code }}">
+          <svg viewBox="0 0 90 90" class="w-14 h-14">
+            <circle cx="45" cy="45" r="40" fill="none" stroke="#27272a" stroke-width="9"/>
+            <circle cx="45" cy="45" r="40" fill="none" stroke="#3f3f46" stroke-width="9"
+                    class="score-ring" id="ring-{{ fw.code }}"
+                    style="stroke-dashoffset:251"/>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span class="text-xs font-bold text-zinc-400" id="score-{{ fw.code }}">—</span>
+          </div>
+        </div>
+      </div>
+
+      {# Stats row #}
+      <div class="grid grid-cols-3 gap-2 mb-4" id="stats-{{ fw.code }}">
+        <div class="rounded-lg bg-zinc-800 px-2 py-1.5 text-center">
+          <div class="text-sm font-bold text-zinc-300" id="gaps-{{ fw.code }}">—</div>
+          <div class="text-xs text-zinc-600">Gaps</div>
+        </div>
+        <div class="rounded-lg bg-zinc-800 px-2 py-1.5 text-center">
+          <div class="text-xs font-bold text-zinc-300" id="rating-{{ fw.code }}">—</div>
+          <div class="text-xs text-zinc-600">Rating</div>
+        </div>
+        <div class="rounded-lg bg-zinc-800 px-2 py-1.5 text-center">
+          <div class="text-sm font-bold text-zinc-300" id="assess-count-{{ fw.code }}">—</div>
+          <div class="text-xs text-zinc-600">Audits</div>
+        </div>
+      </div>
+
+      {# Actions #}
+      <div class="flex gap-2">
+        <a href="/compliance/assessments/new?framework_id={{ fw.id }}"
+           class="flex-1 py-1.5 rounded-lg text-xs font-bold text-center bg-{{ accent }}-600 hover:bg-{{ accent }}-500 text-white transition-colors">
+          + Assessment
+        </a>
+        <a href="/compliance/assessments?framework={{ fw.code }}"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-400 border border-zinc-700 transition-colors">
+          History
+        </a>
+        {% if fw.code == 'ISO27001' %}
+        <a href="/compliance/frameworks"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600/15 hover:bg-blue-600/25 text-blue-400 border border-blue-600/30 transition-colors" title="Statement of Applicability">
+          SoA
+        </a>
+        {% endif %}
+      </div>
+    </div>
     {% endfor %}
   </div>
 
-  {# CBN Framework coverage #}
-  <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 fade-up">
-    <h2 class="text-base font-semibold text-white mb-4">CBN Framework Coverage</h2>
-    {% if summary.latest_assessment %}
-      <p class="text-xs text-zinc-500 mb-3">Based on latest assessment: <span class="text-zinc-300">{{ summary.latest_assessment.name }}</span></p>
-    {% else %}
-      <p class="text-zinc-500 text-sm">Complete an assessment to see per-section scores.</p>
-    {% endif %}
-    <div class="space-y-2.5">
-      {% for section_code, label in [
-        ('1.0','Governance, Risk & Compliance'),
-        ('2.0','Risk Management'),
-        ('3.0','Cyber Resilience'),
-        ('4.0','Emerging Technology'),
-        ('5.0','Metrics & Reporting'),
-        ('6.0','Regulatory Compliance'),
-        ('7.0','Enforcement & Sanctions'),
-      ] %}
-      <div class="flex items-center gap-3">
-        <div class="w-8 text-xs text-zinc-500 mono flex-shrink-0">{{ section_code }}</div>
-        <div class="text-sm text-zinc-300 w-48 flex-shrink-0">{{ label }}</div>
-        <div class="flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden">
-          <div class="h-full bg-zinc-600 rounded-full" style="width:0%"
-               id="bar-{{ section_code | replace('.','') }}"></div>
-        </div>
-        <div class="text-xs text-zinc-500 w-10 text-right" id="pct-{{ section_code | replace('.','') }}">—</div>
+  {# ── Two-column lower section ──────────────────────────────────────── #}
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-8">
+
+    {# Quick actions #}
+    <div class="fade-up">
+      <h2 class="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">Quick Actions</h2>
+      <div class="space-y-2">
+        {% for href, label, desc, color in [
+          ('/compliance/assessments/new', 'New Assessment',  'Start a framework self-assessment',   'red'),
+          ('/compliance/incidents/new',   'Report Incident', 'Log and notify regulator within 24h', 'amber'),
+          ('/compliance/issc/new',        'ISSC Meeting',    'Record quarterly steering committee', 'blue'),
+          ('/compliance/cti/new',         'CTI Report',      'Monthly threat intelligence report',  'purple'),
+          ('/compliance/gaps',            'Review Gaps',     'Assign owners and remediation plans',  'green'),
+          ('/compliance/evidence',        'Evidence Library','Upload and link compliance evidence',  'sky'),
+          ('/compliance/certification-readiness','Readiness','Pre-audit readiness per framework',    'zinc'),
+          ('/compliance/third-parties/new','Add Vendor',     'Register third-party supplier',        'zinc'),
+        ] %}
+        <a href="{{ href }}" class="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900 hover:border-zinc-700 hover:bg-zinc-800 p-3 transition-all">
+          <div class="w-2 h-2 rounded-full bg-{{ color }}-500 flex-shrink-0"></div>
+          <div>
+            <div class="text-sm font-semibold text-zinc-200">{{ label }}</div>
+            <div class="text-xs text-zinc-500">{{ desc }}</div>
+          </div>
+        </a>
+        {% endfor %}
       </div>
-      {% endfor %}
+    </div>
+
+    {# Recent activity / gaps #}
+    <div class="lg:col-span-2 space-y-4">
+
+      {# Open gaps summary #}
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-5 fade-up">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-white text-sm">Open Gaps by Risk</h2>
+          <a href="/compliance/gaps" class="text-xs text-zinc-500 hover:text-white transition-colors">View all →</a>
+        </div>
+        <div class="flex gap-3">
+          {% for level, color, label in [('high','red','High'),('medium','amber','Medium'),('low','green','Low')] %}
+          {% set count = summary.open_gaps.get(level, 0) if summary.open_gaps else 0 %}
+          <div class="flex-1 rounded-lg bg-zinc-800 p-3 text-center">
+            <div class="text-2xl font-bold text-{{ color }}-400">{{ count }}</div>
+            <div class="text-xs text-zinc-500 mt-0.5">{{ label }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% set total_gaps = summary.total_open_gaps or 0 %}
+        {% if total_gaps > 0 %}
+        <div class="mt-3 pt-3 border-t border-zinc-800">
+          <div class="flex justify-between text-xs text-zinc-500">
+            <span>{{ total_gaps }} total open gap{{ 's' if total_gaps != 1 else '' }}</span>
+            <span class="text-amber-400">Action required</span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      {# Status row: CTI + ISSC + Board reports #}
+      <div class="grid grid-cols-3 gap-3 fade-up">
+
+        <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <div class="text-xs text-zinc-500 uppercase tracking-wider mb-2">CTI Report</div>
+          {% if summary.cti_this_month %}
+            {% if summary.cti_this_month.submitted_to_cbn %}
+            <div class="text-sm font-bold text-green-400">Submitted ✓</div>
+            {% else %}
+            <div class="text-sm font-bold text-amber-400">Draft</div>
+            {% endif %}
+          {% else %}
+          <div class="text-sm font-bold text-red-400">Not started</div>
+          {% endif %}
+          <a href="/compliance/cti" class="text-xs text-zinc-500 hover:text-white mt-1 block transition-colors">View →</a>
+        </div>
+
+        <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <div class="text-xs text-zinc-500 uppercase tracking-wider mb-2">ISSC Status</div>
+          {% if summary.issc_meeting_due %}
+          <div class="text-sm font-bold text-amber-400">Meeting Due</div>
+          {% else %}
+          <div class="text-sm font-bold text-green-400">On Track ✓</div>
+          {% endif %}
+          <a href="/compliance/issc" class="text-xs text-zinc-500 hover:text-white mt-1 block transition-colors">View →</a>
+        </div>
+
+        <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+          <div class="text-xs text-zinc-500 uppercase tracking-wider mb-2">Board Reports</div>
+          <div class="text-2xl font-bold text-zinc-300">{{ summary.board_reports_count or 0 }}</div>
+          <a href="/compliance/board-reports" class="text-xs text-zinc-500 hover:text-white mt-1 block transition-colors">View →</a>
+        </div>
+
+      </div>
+
+      {# Unified view prompt if multiple frameworks #}
+      {% if org_frameworks|length > 1 %}
+      <div class="rounded-xl border border-zinc-800 bg-gradient-to-r from-zinc-900 to-blue-950/20 p-5 flex items-center gap-4 fade-up">
+        <div class="flex-1">
+          <div class="font-semibold text-white text-sm">Cross-Framework Unified View</div>
+          <div class="text-xs text-zinc-400 mt-0.5">
+            See how your {{ org_frameworks|length }} active frameworks relate — controls that satisfy multiple frameworks simultaneously.
+          </div>
+        </div>
+        <a href="/compliance/unified"
+           class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-colors whitespace-nowrap flex-shrink-0">
+          Open →
+        </a>
+      </div>
+      {% endif %}
+
     </div>
   </div>
 
+  {% endif %}{# end if org_frameworks #}
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-{% if summary.latest_assessment %}
 <script>
-  fetch('/compliance/assessments/{{ summary.latest_assessment.id }}/scores')
-    .then(r => r.json())
-    .then(data => {
-      const secs = data.sections || {};
-      Object.entries(secs).forEach(([code, info]) => {
-        const key = code.replace('.', '').replace('_', '');
-        const bar = document.getElementById('bar-' + key);
-        const pct = document.getElementById('pct-' + key);
-        if (bar && pct) {
-          const score = info.score || 0;
-          bar.style.width = score + '%';
-          bar.className = bar.className.replace('bg-zinc-600',
-            score >= 80 ? 'bg-green-500' : score >= 50 ? 'bg-amber-500' : 'bg-red-500');
-          pct.textContent = Math.round(score) + '%';
-          pct.className = 'text-xs w-10 text-right ' +
-            (score >= 80 ? 'text-green-400' : score >= 50 ? 'text-amber-400' : 'text-red-400');
-        }
-      });
-    }).catch(() => {});
-</script>
+// ── updateCard: animates score ring and populates stats ───────────────────────
+function updateCard(code, score, rating, openGaps, assessCount) {
+  const ring   = document.getElementById(`ring-${code}`);
+  const scoreEl = document.getElementById(`score-${code}`);
+  const gapsEl  = document.getElementById(`gaps-${code}`);
+  const ratingEl = document.getElementById(`rating-${code}`);
+  const assessEl = document.getElementById(`assess-count-${code}`);
+
+  if (ring && score > 0) {
+    const offset = Math.round(251 - (251 * score / 100));
+    const color  = score >= 80 ? '#22c55e' : score >= 50 ? '#f59e0b' : '#ef4444';
+    ring.style.strokeDashoffset = offset;
+    ring.style.stroke = color;
+  }
+  if (scoreEl && score > 0) {
+    scoreEl.textContent = Math.round(score) + '%';
+    const cls = score >= 80 ? 'text-green-400' : score >= 50 ? 'text-amber-400' : 'text-red-400';
+    scoreEl.className = `text-xs font-bold ${cls}`;
+  }
+  if (gapsEl && openGaps !== null)  gapsEl.textContent  = openGaps;
+  if (assessEl && assessCount !== null) assessEl.textContent = assessCount;
+  if (ratingEl && rating) {
+    const label = rating === 'compliant' ? 'Compliant'
+                : rating === 'partial'   ? 'Partial'
+                : rating === 'non_compliant' ? 'Non-Comp.' : '—';
+    const cls   = rating === 'compliant' ? 'text-green-400'
+                : rating === 'partial'   ? 'text-amber-400' : 'text-red-400';
+    ratingEl.textContent = label;
+    ratingEl.className = `text-xs font-bold ${cls}`;
+  }
+}
+
+// ── Framework tab filter ──────────────────────────────────────────────────────
+function showFw(code) {
+  document.querySelectorAll('.fw-tab').forEach(t => t.classList.remove('active'));
+  const tab = document.getElementById(`tab-${code}`);
+  if (tab) tab.classList.add('active');
+  document.querySelectorAll('.fw-card').forEach(card => {
+    card.style.display = (code === 'all' || card.dataset.fw === code) ? '' : 'none';
+  });
+}
+
+// ── Populate cards from server-side framework_summaries (no broken API calls) ─
+// Data is embedded directly from Jinja2 — no extra HTTP round-trips needed.
+{% if org_frameworks and framework_summaries %}
+(function() {
+  const summaries = {{ framework_summaries | tojson }};
+  for (const [code, s] of Object.entries(summaries)) {
+    const la    = s.latest_assessment;
+    const score = (la && la.overall_score != null) ? la.overall_score : 0;
+    const rating = score >= 80 ? 'compliant' : score >= 50 ? 'partial' : (score > 0 ? 'non_compliant' : null);
+    updateCard(code, score, rating, s.total_open_gaps ?? 0, s.assessment_count ?? 0);
+  }
+})();
 {% endif %}
+
+// ── Animate score rings on load ───────────────────────────────────────────────
+requestAnimationFrame(() => {
+  document.querySelectorAll('.score-ring').forEach(ring => {
+    const target = ring.style.strokeDashoffset;
+    ring.style.strokeDashoffset = '251';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => { ring.style.strokeDashoffset = target; });
+    });
+  });
+});
+</script>
 {% endblock %}

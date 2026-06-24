@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% from "compliance/base_compliance.html" import compliance_topnav, compliance_subnav %}
+
+{% block title %}Evidence Library — RedShield Compliance{% endblock %}
+
+{% block extra_styles %}
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  .fade-up { animation: fadeUp .35s ease both; }
+  .drop-zone { border: 2px dashed #3f3f46; transition: all .2s; }
+  .drop-zone.drag-over { border-color: #dc2626; background: rgba(220,38,38,.05); }
+{% endblock %}
+
+{% block body %}
+{{ compliance_topnav(back_href='/compliance/', back_label='← Compliance') }}
+{{ compliance_subnav() }}
+
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  <div class="flex items-start justify-between mb-6 flex-wrap gap-4 fade-up">
+    <div>
+      <h1 class="text-2xl font-bold text-white">Evidence Library</h1>
+      <p class="text-zinc-400 text-sm mt-1">
+        Upload once, link to any control across all frameworks. Evidence files are stored securely and versioned.
+      </p>
+    </div>
+    <button onclick="document.getElementById('uploadModal').classList.remove('hidden'); document.getElementById('uploadModal').classList.add('flex');"
+            class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
+      + Upload Evidence
+    </button>
+  </div>
+
+  {# Stats row #}
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6 fade-up">
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
+      <div class="text-2xl font-bold text-zinc-200">{{ evidence|length }}</div>
+      <div class="text-xs text-zinc-500 mt-0.5">Total files</div>
+    </div>
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
+      <div class="text-2xl font-bold text-blue-400">
+        {{ evidence | selectattr('linked_controls') | list | length }}
+      </div>
+      <div class="text-xs text-zinc-500 mt-0.5">Linked to controls</div>
+    </div>
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
+      <div class="text-2xl font-bold text-green-400">
+        {{ evidence | sum(attribute='linked_controls'|length) if evidence else 0 }}
+      </div>
+      <div class="text-xs text-zinc-500 mt-0.5">Control links total</div>
+    </div>
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
+      <div class="text-2xl font-bold text-zinc-400">
+        {% set types = evidence | map(attribute='file_type') | unique | list %}
+        {{ types | length }}
+      </div>
+      <div class="text-xs text-zinc-500 mt-0.5">File types</div>
+    </div>
+  </div>
+
+  {# Evidence grid #}
+  {% if evidence %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for ev in evidence %}
+    {% set ext = ev.original_name.rsplit('.', 1)[-1].lower() if '.' in ev.original_name else '?' %}
+    {% set icon =
+      '📄' if ext == 'pdf' else
+      '🖼' if ext in ['png','jpg','jpeg','gif'] else
+      '📊' if ext in ['xlsx','xls','csv'] else
+      '📝' if ext in ['doc','docx','txt'] else
+      '📦' if ext == 'zip' else '📎' %}
+
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 hover:border-zinc-700 transition-colors fade-up">
+      <div class="flex items-start gap-3">
+        <div class="text-2xl flex-shrink-0">{{ icon }}</div>
+        <div class="flex-1 min-w-0">
+          <div class="font-semibold text-zinc-200 text-sm truncate" title="{{ ev.original_name }}">
+            {{ ev.original_name }}
+          </div>
+          <div class="text-xs text-zinc-500 mt-0.5">
+            {{ ev.size_label }} · Uploaded {{ ev.uploaded_at[:10] }}
+            {% if ev.uploader_email %} by {{ ev.uploader_email.split('@')[0] }}{% endif %}
+          </div>
+          {% if ev.description %}
+          <p class="text-xs text-zinc-400 mt-1.5 line-clamp-2">{{ ev.description }}</p>
+          {% endif %}
+
+          {# Linked controls #}
+          {% if ev.linked_controls %}
+          <div class="flex flex-wrap gap-1 mt-2">
+            {% for ctrl in ev.linked_controls[:4] %}
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 font-mono">
+              {{ ctrl.ref_code }}
+            </span>
+            {% endfor %}
+            {% if ev.linked_controls|length > 4 %}
+            <span class="text-[10px] text-zinc-500">+{{ ev.linked_controls|length - 4 }} more</span>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="mt-2 text-xs text-zinc-600 italic">Not linked to any controls</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="flex gap-2 mt-3 pt-3 border-t border-zinc-800">
+        <a href="/compliance/evidence/{{ ev.id }}/download"
+           class="flex-1 text-center py-1.5 rounded-lg border border-zinc-700 hover:border-zinc-500 text-zinc-400 hover:text-white text-xs font-semibold transition-colors">
+          ↓ Download
+        </a>
+        <button onclick="confirmDelete({{ ev.id }}, '{{ ev.original_name|replace("'", "") }}')"
+                class="px-3 py-1.5 rounded-lg border border-red-900/50 hover:border-red-600 text-red-500 hover:text-red-400 text-xs transition-colors">
+          🗑
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 p-16 text-center fade-up">
+    <div class="text-5xl mb-4">📂</div>
+    <h3 class="font-semibold text-zinc-300 text-lg mb-2">No evidence uploaded yet</h3>
+    <p class="text-zinc-500 text-sm mb-5 max-w-md mx-auto">
+      Upload policies, screenshots, certificates, and audit documents. Link them to controls
+      so one file can satisfy requirements across multiple frameworks.
+    </p>
+    <button onclick="document.getElementById('uploadModal').classList.remove('hidden'); document.getElementById('uploadModal').classList.add('flex');"
+            class="px-5 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
+      Upload your first file →
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+{# Upload Modal #}
+<div id="uploadModal"
+     class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+  <div class="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-lg shadow-2xl">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="text-lg font-bold text-white">Upload Evidence</h3>
+      <button onclick="closeUploadModal()" class="text-zinc-500 hover:text-white transition-colors text-xl">✕</button>
+    </div>
+
+    <form id="evidenceUploadForm" enctype="multipart/form-data" class="space-y-4">
+
+      {# Drop zone #}
+      <div id="dropZone"
+           class="drop-zone rounded-xl p-8 text-center cursor-pointer"
+           onclick="document.getElementById('fileInput').click()">
+        <div class="text-3xl mb-2">📎</div>
+        <div class="text-sm text-zinc-400">Drop files here or <span class="text-red-400 font-semibold">click to browse</span></div>
+        <div class="text-xs text-zinc-600 mt-1">PDF, PNG, JPG, DOCX, XLSX, TXT, ZIP — max 20MB</div>
+        <input type="file" id="fileInput" name="file" class="hidden"
+               accept=".pdf,.png,.jpg,.jpeg,.gif,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip,.pptx"/>
+      </div>
+      <div id="filePreview" class="hidden text-sm text-zinc-300 bg-zinc-800 rounded-lg px-3 py-2 flex items-center gap-2">
+        <span>📎</span><span id="filePreviewName"></span>
+        <span id="filePreviewSize" class="text-zinc-500 ml-auto"></span>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Description (optional)</label>
+        <textarea name="description" rows="2" placeholder="e.g. Annual IS policy approved by board — Jan 2025"
+                  class="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-red-600 transition-colors resize-none"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
+          Link to controls <span class="text-zinc-600 font-normal">(comma-separated ref codes, optional)</span>
+        </label>
+        <input type="text" id="controlRefsInput" placeholder="e.g. A.5.1, 3.2.ii, PR.AA-03"
+               class="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-red-600 transition-colors"/>
+        <div id="resolvedControls" class="mt-2 flex flex-wrap gap-1"></div>
+      </div>
+
+      <div id="uploadProgress" class="hidden">
+        <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+          <div class="h-full bg-red-600 rounded-full transition-all" style="width:0%" id="progressBar"></div>
+        </div>
+        <div class="text-xs text-zinc-500 text-center mt-1" id="progressLabel">Uploading…</div>
+      </div>
+
+      <div id="uploadStatus" class="hidden text-sm text-center py-2 rounded-lg"></div>
+
+      <div class="flex gap-3 pt-1">
+        <button type="submit" id="uploadBtn"
+                class="flex-1 py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition-colors">
+          Upload File →
+        </button>
+        <button type="button" onclick="closeUploadModal()"
+                class="px-5 py-3 rounded-lg border border-zinc-700 hover:border-zinc-500 text-zinc-400 text-sm font-semibold transition-colors">
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Drop zone
+const dropZone   = document.getElementById('dropZone');
+const fileInput  = document.getElementById('fileInput');
+const filePreview = document.getElementById('filePreview');
+
+fileInput.addEventListener('change', () => {
+  const f = fileInput.files[0];
+  if (f) showFilePreview(f);
+});
+['dragover','dragenter'].forEach(ev => dropZone.addEventListener(ev, e => {
+  e.preventDefault(); dropZone.classList.add('drag-over');
+}));
+['dragleave','drop'].forEach(ev => dropZone.addEventListener(ev, e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+}));
+dropZone.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) {
+    fileInput.files = e.dataTransfer.files;
+    showFilePreview(f);
+  }
+});
+function showFilePreview(f) {
+  document.getElementById('filePreviewName').textContent = f.name;
+  const kb = f.size < 1048576 ? `${(f.size/1024).toFixed(0)} KB` : `${(f.size/1048576).toFixed(1)} MB`;
+  document.getElementById('filePreviewSize').textContent = kb;
+  filePreview.classList.remove('hidden');
+  dropZone.classList.add('hidden');
+}
+
+// Upload form
+document.getElementById('evidenceUploadForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = fileInput.files[0];
+  if (!f) { showStatus('Please select a file', false); return; }
+
+  const formData = new FormData();
+  formData.append('file', f);
+  formData.append('description', e.target.description.value);
+
+  // Resolve control refs to IDs via a quick lookup
+  const refs = document.getElementById('controlRefsInput').value;
+  if (refs.trim()) {
+    // We pass the raw IDs that were resolved and stored in hidden inputs
+    document.querySelectorAll('.resolved-ctrl-id').forEach(inp => {
+      formData.append('control_ids', inp.value);
+    });
+  }
+
+  document.getElementById('uploadProgress').classList.remove('hidden');
+  document.getElementById('uploadBtn').disabled = true;
+
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.upload.addEventListener('progress', ev => {
+      if (ev.lengthComputable) {
+        const pct = Math.round(ev.loaded / ev.total * 100);
+        document.getElementById('progressBar').style.width = pct + '%';
+        document.getElementById('progressLabel').textContent = `Uploading… ${pct}%`;
+      }
+    });
+    await new Promise((resolve, reject) => {
+      xhr.onload  = () => resolve(xhr);
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.open('POST', '/compliance/evidence/upload');
+      xhr.send(formData);
+    });
+    const result = JSON.parse(xhr.responseText);
+    if (xhr.status === 200) {
+      showStatus('✓ ' + result.message, true);
+      setTimeout(() => location.reload(), 1200);
+    } else {
+      showStatus('✗ ' + (result.error || 'Upload failed'), false);
+    }
+  } catch(err) {
+    showStatus('✗ ' + err.message, false);
+  } finally {
+    document.getElementById('uploadBtn').disabled = false;
+    document.getElementById('uploadProgress').classList.add('hidden');
+  }
+});
+
+function showStatus(msg, ok) {
+  const el = document.getElementById('uploadStatus');
+  el.textContent = msg;
+  el.className = `text-sm text-center py-2 rounded-lg ${ok ? 'bg-green-900/30 text-green-400' : 'bg-red-900/30 text-red-400'}`;
+  el.classList.remove('hidden');
+}
+
+function closeUploadModal() {
+  document.getElementById('uploadModal').classList.add('hidden');
+  document.getElementById('uploadModal').classList.remove('flex');
+}
+
+async function confirmDelete(id, name) {
+  if (!confirm(`Delete "${name}"?\n\nThis will permanently remove the file and unlink it from all controls.`)) return;
+  const r = await fetch(`/compliance/evidence/${id}/delete`, { method: 'POST' });
+  if (r.ok) location.reload();
+  else alert('Delete failed');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "compliance/base_compliance.html" import compliance_topnav, compliance_subnav %}
+
+{% block title %}Audit Log — RedShield Compliance{% endblock %}
+
+{% block extra_styles %}
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .fade-up { animation: fadeUp .3s ease both; }
+{% endblock %}
+
+{% block body %}
+{{ compliance_topnav(back_href='/compliance/', back_label='← Compliance') }}
+{{ compliance_subnav() }}
+
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  <div class="flex items-start justify-between mb-6 fade-up">
+    <div>
+      <h1 class="text-2xl font-bold text-white">Audit Log</h1>
+      <p class="text-zinc-400 text-sm mt-1">
+        Complete record of all compliance actions — who changed what and when.
+        Required evidence for ISO 27001 A.5.33 and CBN governance controls.
+      </p>
+    </div>
+    <div class="text-xs text-zinc-500 text-right">
+      <div class="text-zinc-300 font-semibold text-base">{{ total }}</div>
+      <div>total entries</div>
+    </div>
+  </div>
+
+  {# Action filter chips #}
+  <div class="flex flex-wrap gap-2 mb-5 fade-up">
+    {% set actions = logs | map(attribute='action') | unique | list %}
+    <a href="/compliance/audit-log"
+       class="px-3 py-1 text-xs rounded-full font-semibold transition-colors
+              {% if not request.args.get('action') %}bg-zinc-700 text-white{% else %}border border-zinc-700 text-zinc-400 hover:border-zinc-500{% endif %}">
+      All
+    </a>
+    {% for action in actions | sort %}
+    <a href="/compliance/audit-log?action={{ action }}"
+       class="px-3 py-1 text-xs rounded-full font-semibold transition-colors
+              {% if request.args.get('action') == action %}bg-zinc-700 text-white{% else %}border border-zinc-700 text-zinc-400 hover:border-zinc-500{% endif %}">
+      {{ action | replace('_', ' ') }}
+    </a>
+    {% endfor %}
+  </div>
+
+  {# Log table #}
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden fade-up">
+    {% if logs %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-zinc-800 text-left text-xs text-zinc-500 uppercase tracking-wider">
+            <th class="px-4 py-3 w-44">Timestamp</th>
+            <th class="px-4 py-3 w-36">User</th>
+            <th class="px-4 py-3 w-40">Action</th>
+            <th class="px-4 py-3 w-36">Entity</th>
+            <th class="px-4 py-3">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          {% set action_color =
+            'text-green-400'  if 'create' in log.action else
+            'text-amber-400'  if 'update' in log.action else
+            'text-red-400'    if 'delete' in log.action else
+            'text-blue-400'   if 'complete' in log.action else
+            'text-zinc-400' %}
+          <tr class="border-b border-zinc-800/60 hover:bg-zinc-800/20 transition-colors">
+            <td class="px-4 py-3 font-mono text-xs text-zinc-500 whitespace-nowrap">
+              {{ log.created_at[:19] }}
+            </td>
+            <td class="px-4 py-3 text-zinc-300 text-xs truncate max-w-[144px]"
+                title="{{ log.user_email or log.user_id }}">
+              {{ (log.user_email or 'User ' + (log.user_id|string)).split('@')[0] }}
+            </td>
+            <td class="px-4 py-3">
+              <span class="text-xs font-semibold {{ action_color }}">
+                {{ log.action | replace('_', ' ') | title }}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-xs text-zinc-400">
+              {{ log.entity_type | replace('_', ' ') | title }}
+              {% if log.entity_id %}
+              <span class="text-zinc-600">#{{ log.entity_id }}</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-3 text-xs text-zinc-500 max-w-xs truncate"
+                title="{{ log.details or '' }}">
+              {{ (log.details or '')[:120] }}{% if log.details and log.details|length > 120 %}…{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# Pagination #}
+    {% if total_pages > 1 %}
+    <div class="flex items-center justify-between px-4 py-3 border-t border-zinc-800">
+      <div class="text-xs text-zinc-500">
+        Page {{ page }} of {{ total_pages }} · {{ total }} entries
+      </div>
+      <div class="flex gap-2">
+        {% if page > 1 %}
+        <a href="?page={{ page - 1 }}" class="px-3 py-1.5 rounded-lg border border-zinc-700 text-zinc-400 hover:border-zinc-500 text-xs font-semibold transition-colors">← Prev</a>
+        {% endif %}
+        {% if page < total_pages %}
+        <a href="?page={{ page + 1 }}" class="px-3 py-1.5 rounded-lg border border-zinc-700 text-zinc-400 hover:border-zinc-500 text-xs font-semibold transition-colors">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="py-16 text-center">
+      <div class="text-4xl mb-3">📋</div>
+      <div class="text-zinc-400 font-semibold">No audit entries yet</div>
+      <div class="text-zinc-600 text-sm mt-1">Actions are recorded automatically as you use the compliance OS.</div>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

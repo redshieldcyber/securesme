@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block title %}Unified View — RedShield Compliance OS{% endblock %}
+
+{% block extra_styles %}
+  @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+  .fade-up { animation:fadeUp .4s ease both; }
+  .score-ring { stroke-dasharray: 251; stroke-linecap: round; transition: stroke-dashoffset 1s ease; transform: rotate(-90deg); transform-origin: 50% 50%; }
+{% endblock %}
+
+{% block body %}
+<nav class="border-b border-zinc-800 px-6 py-4 flex items-center justify-between sticky top-0 bg-zinc-950 z-40">
+  <a href="/" class="flex items-center gap-2">
+    <div class="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
+      <span class="text-white font-bold text-xs">RS</span>
+    </div>
+    <span class="text-xl font-bold"><span class="text-red-600">Red</span>Shield<span class="text-zinc-500 text-base font-normal ml-1">CYBER</span></span>
+  </a>
+  <div class="flex items-center gap-3">
+    <a href="/compliance/frameworks" class="text-sm text-zinc-400 hover:text-white transition-colors">Frameworks</a>
+    <a href="/compliance/" class="text-sm text-zinc-400 hover:text-white transition-colors">← Compliance</a>
+  </div>
+</nav>
+
+<div class="max-w-7xl mx-auto px-4 py-10">
+
+  <div class="mb-8 fade-up">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-600/10 border border-blue-600/20 text-blue-400 text-xs font-semibold mb-4">
+      UNIFIED VIEW
+    </div>
+    <h1 class="text-2xl font-bold text-white">Cross-Framework Compliance</h1>
+    <p class="text-zinc-400 text-sm mt-1">
+      One implementation, multiple frameworks. Where controls overlap, your work counts everywhere.
+    </p>
+  </div>
+
+  {% if not org_frameworks %}
+  <div class="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-16 text-center">
+    <div class="text-5xl mb-4">🔗</div>
+    <h3 class="font-semibold text-zinc-300 text-lg mb-2">No frameworks activated yet</h3>
+    <p class="text-zinc-500 text-sm mb-5">Activate at least two frameworks to see how your compliance work carries across them.</p>
+    <a href="/compliance/frameworks" class="px-5 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors">
+      Activate Frameworks →
+    </a>
+  </div>
+  {% else %}
+
+  {# Per-framework score cards #}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-{{ [org_frameworks|length, 4]|min }} gap-5 mb-10">
+    {% for fw in org_frameworks %}
+    {% set summary = framework_summaries.get(fw.code, {}) %}
+    {% set latest  = summary.get('latest_assessment') %}
+    {% set score   = latest.overall_score|int if latest and latest.overall_score else 0 %}
+    {% set gaps    = summary.get('total_open_gaps', 0) %}
+
+    {% set accent =
+      'red'    if fw.code == 'CBN'      else
+      'blue'   if fw.code == 'ISO27001' else
+      'purple' if fw.code == 'PCI_DSS'  else
+      'green'  if fw.code == 'NDPA'     else
+      'amber'  if fw.code == 'ISO31000' else
+      'sky'    if fw.code == 'NIST_CSF' else 'zinc' %}
+
+    <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 fade-up">
+
+      {# SVG score ring #}
+      <div class="flex items-center gap-4 mb-5">
+        <div class="relative w-16 h-16 flex-shrink-0">
+          <svg viewBox="0 0 90 90" class="w-16 h-16">
+            <circle cx="45" cy="45" r="40" fill="none" stroke="#27272a" stroke-width="8"/>
+            <circle cx="45" cy="45" r="40" fill="none"
+              stroke="{% if score >= 80 %}#22c55e{% elif score >= 50 %}#f59e0b{% else %}#ef4444{% endif %}"
+              stroke-width="8"
+              class="score-ring"
+              style="stroke-dashoffset: {{ 251 - (251 * score / 100)|int }}"/>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span class="text-sm font-bold {% if score >= 80 %}text-green-400{% elif score >= 50 %}text-amber-400{% else %}text-red-400{% endif %}">
+              {{ score }}%
+            </span>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <div class="font-bold text-white truncate">{{ fw.name }}</div>
+          <div class="text-xs text-zinc-500 mt-0.5">v{{ fw.version }}</div>
+          {% if fw.is_primary %}
+          <span class="inline-block mt-1 text-xs px-1.5 py-0.5 rounded bg-{{ accent }}-600/20 text-{{ accent }}-400 font-semibold">Primary</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="rounded-lg bg-zinc-800 p-3 text-center">
+          <div class="text-lg font-bold {% if gaps > 0 %}text-amber-400{% else %}text-green-400{% endif %}">{{ gaps }}</div>
+          <div class="text-xs text-zinc-500">Open Gaps</div>
+        </div>
+        <div class="rounded-lg bg-zinc-800 p-3 text-center">
+          <div class="text-lg font-bold text-zinc-300">
+            {% if latest %}
+              {% if latest.overall_score >= 80 %}Compliant
+              {% elif latest.overall_score >= 50 %}Partial
+              {% else %}Non-Compliant{% endif %}
+            {% else %}—{% endif %}
+          </div>
+          <div class="text-xs text-zinc-500">Rating</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <a href="/compliance/assessments/new?framework_id={{ fw.id }}"
+           class="flex-1 py-1.5 rounded-lg text-xs font-semibold text-center
+                  bg-{{ accent }}-600 hover:bg-{{ accent }}-500 text-white transition-colors">
+          New Assessment
+        </a>
+        <a href="/compliance/gaps?framework={{ fw.code }}"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold
+                  bg-zinc-800 hover:bg-zinc-700 text-zinc-400 border border-zinc-700 transition-colors">
+          Gaps
+        </a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# Cross-framework coverage explanation #}
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-10">
+
+    <div class="lg:col-span-2 rounded-xl border border-zinc-800 bg-zinc-900 p-6 fade-up">
+      <h2 class="font-bold text-white mb-1">How Unified Compliance Works</h2>
+      <p class="text-zinc-400 text-sm mb-5">
+        When you implement a control in one framework, it automatically credits equivalent controls
+        in other frameworks based on confidence-scored mappings. One piece of evidence, multiple frameworks satisfied.
+      </p>
+
+      <div class="space-y-4">
+        {% set examples = [
+          ('Access Control Policy', 'CBN 3.2.i', 'ISO A.5.15', '100%', 'Fully equivalent — one policy satisfies both.'),
+          ('MFA Implementation',    'CBN 3.2.ii', 'ISO A.8.5', '100%', 'Both mandate MFA for privileged access.'),
+          ('Incident Response Plan','CBN 3.4.i',  'ISO A.5.24','100%', 'IRP satisfies both frameworks completely.'),
+          ('Vulnerability Management','CBN 2.4.i','ISO A.8.8', '100%', 'VM programme satisfies both requirements.'),
+          ('Encryption Policy',     'CBN 3.6.ii', 'ISO A.8.24','100%', 'Encryption at rest/transit — identical requirement.'),
+        ] %}
+        {% for title, ref_a, ref_b, confidence, note in examples %}
+        <div class="flex items-start gap-3 py-3 border-b border-zinc-800 last:border-0">
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-sm text-white">{{ title }}</div>
+            <div class="text-xs text-zinc-500 mt-0.5">{{ note }}</div>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <span class="text-xs px-2 py-0.5 rounded bg-red-600/20 text-red-400 font-mono">{{ ref_a }}</span>
+            <span class="text-zinc-600 text-xs">↔</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-blue-600/20 text-blue-400 font-mono">{{ ref_b }}</span>
+            <span class="text-xs font-bold text-green-400">{{ confidence }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <a href="/compliance/assessments" class="inline-flex items-center gap-2 mt-4 text-sm text-zinc-400 hover:text-white transition-colors">
+        View all assessments →
+      </a>
+    </div>
+
+    <div class="space-y-4">
+
+      {# Controls satisfying multiple frameworks #}
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-5 fade-up">
+        <h3 class="font-semibold text-white mb-3 text-sm">Controls With Cross-Framework Credit</h3>
+        {% if cross_summary %}
+        <div class="text-3xl font-bold text-green-400">{{ cross_summary|length }}</div>
+        <div class="text-xs text-zinc-500 mt-1 mb-3">compliant controls satisfy multiple frameworks</div>
+        <div class="space-y-1.5">
+          {% for item in cross_summary[:5] %}
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-green-500 flex-shrink-0"></span>
+            <div class="flex gap-1 flex-wrap">
+              {% for m in item.satisfies %}
+              <span class="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">{{ m.fw_code }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+          {% if cross_summary|length > 5 %}
+          <div class="text-xs text-zinc-600 mt-1">+{{ cross_summary|length - 5 }} more…</div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="text-zinc-600 text-sm">Complete assessments in multiple frameworks to see cross-framework credit here.</div>
+        {% endif %}
+      </div>
+
+      {# Quick start #}
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-5 fade-up">
+        <h3 class="font-semibold text-white mb-3 text-sm">Recommended Next Steps</h3>
+        <div class="space-y-2.5">
+          {% if not framework_summaries.values()|selectattr('latest_assessment')|list %}
+          <a href="/compliance/assessments/new" class="flex items-start gap-2.5 text-sm text-zinc-400 hover:text-white transition-colors">
+            <span class="w-5 h-5 rounded-full bg-red-600/20 text-red-400 text-xs flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+            Start your first assessment
+          </a>
+          {% endif %}
+          <a href="/compliance/gaps" class="flex items-start gap-2.5 text-sm text-zinc-400 hover:text-white transition-colors">
+            <span class="w-5 h-5 rounded-full bg-amber-600/20 text-amber-400 text-xs flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+            Review and assign open gaps
+          </a>
+          <a href="/compliance/incidents" class="flex items-start gap-2.5 text-sm text-zinc-400 hover:text-white transition-colors">
+            <span class="w-5 h-5 rounded-full bg-blue-600/20 text-blue-400 text-xs flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+            Check incident register
+          </a>
+          <a href="/compliance/board-reports/new" class="flex items-start gap-2.5 text-sm text-zinc-400 hover:text-white transition-colors">
+            <span class="w-5 h-5 rounded-full bg-purple-600/20 text-purple-400 text-xs flex items-center justify-center flex-shrink-0 mt-0.5">4</span>
+            Create quarterly board report
+          </a>
+          <a href="/compliance/frameworks" class="flex items-start gap-2.5 text-sm text-zinc-400 hover:text-white transition-colors">
+            <span class="w-5 h-5 rounded-full bg-green-600/20 text-green-400 text-xs flex items-center justify-center flex-shrink-0 mt-0.5">5</span>
+            Add another framework
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  {# Framework comparison table #}
+  {% if org_frameworks|length >= 2 %}
+  <div class="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden fade-up">
+    <div class="px-6 py-4 border-b border-zinc-800">
+      <h2 class="font-bold text-white">Side-by-Side Comparison</h2>
+      <p class="text-xs text-zinc-500 mt-0.5">Latest assessment scores per framework</p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-zinc-800 text-left text-xs text-zinc-500 uppercase tracking-wider">
+            <th class="px-5 py-3">Area</th>
+            {% for fw in org_frameworks %}
+            <th class="px-5 py-3 text-center">
+              <span class="font-bold
+                {% if fw.code == 'CBN' %}text-red-400
+                {% elif fw.code == 'ISO27001' %}text-blue-400
+                {% elif fw.code == 'PCI_DSS' %}text-purple-400
+                {% elif fw.code == 'NDPA' %}text-green-400
+                {% else %}text-zinc-300{% endif %}">
+                {{ fw.code }}
+              </span>
+            </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for area in ['Overall Score', 'Open Gaps', 'Latest Assessment', 'Status'] %}
+          <tr class="border-b border-zinc-800/60 hover:bg-zinc-800/30 transition-colors">
+            <td class="px-5 py-4 text-zinc-400 font-medium">{{ area }}</td>
+            {% for fw in org_frameworks %}
+            {% set s = framework_summaries.get(fw.code, {}) %}
+            {% set la = s.get('latest_assessment') %}
+            <td class="px-5 py-4 text-center">
+              {% if area == 'Overall Score' %}
+                {% if la and la.overall_score %}
+                <span class="font-bold {% if la.overall_score >= 80 %}text-green-400{% elif la.overall_score >= 50 %}text-amber-400{% else %}text-red-400{% endif %}">
+                  {{ la.overall_score|int }}%
+                </span>
+                {% else %}<span class="text-zinc-600">—</span>{% endif %}
+              {% elif area == 'Open Gaps' %}
+                {% set g = s.get('total_open_gaps', 0) %}
+                <span class="{% if g > 0 %}text-amber-400{% else %}text-green-400{% endif %} font-semibold">{{ g }}</span>
+              {% elif area == 'Latest Assessment' %}
+                {% if la %}<span class="text-zinc-400 text-xs">{{ la.name[:25] }}{% if la.name|length > 25 %}…{% endif %}</span>
+                {% else %}<span class="text-zinc-600 text-xs">None</span>{% endif %}
+              {% elif area == 'Status' %}
+                {% if la and la.overall_score %}
+                  {% if la.overall_score >= 80 %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-600/20 text-green-400 border border-green-600/30">Compliant</span>
+                  {% elif la.overall_score >= 50 %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600/20 text-amber-400 border border-amber-600/30">Partial</span>
+                  {% else %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-600/20 text-red-400 border border-red-600/30">Non-Compliant</span>
+                  {% endif %}
+                {% else %}<span class="text-zinc-600 text-xs">Not assessed</span>{% endif %}
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% endif %}{# end if org_frameworks #}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Animate score rings on load
+  document.querySelectorAll('.score-ring').forEach(ring => {
+    const final = ring.style.strokeDashoffset;
+    ring.style.strokeDashoffset = '251';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        ring.style.strokeDashoffset = final;
+      });
+    });
+  });
+</script>
+{% endblock %}
